@@ -3,6 +3,8 @@ import android.content.Context
 import java.util.Calendar
 
 object Gate {
+    val BLOCKED = setOf("com.instagram.android", "com.snapchat.android", "com.google.android.youtube",
+        "com.zhiliaoapp.musically", "com.ss.android.ugc.trill")
     fun p(c: Context) = c.getSharedPreferences("gate", 0)
     fun day(): String { val c = Calendar.getInstance(); return "${c.get(Calendar.YEAR)}-${c.get(Calendar.DAY_OF_YEAR)}" }
     fun weekday(): Boolean = Calendar.getInstance().get(Calendar.DAY_OF_WEEK) in Calendar.MONDAY..Calendar.FRIDAY
@@ -12,7 +14,11 @@ object Gate {
         p(c).edit().putString("day", day()).putLong("until", System.currentTimeMillis() + 30 * 60 * 1000).apply()
         return true
     }
+    fun autoAwake(c: Context) {
+        val h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        if (weekday() && h in 4..11) logAwake(c)
+    }
     fun message(c: Context) =
         if (p(c).getString("day", "") == day()) "Your 30 minutes are up. See you tomorrow."
-        else "Log that you're awake in Wake Gate first."
+        else "Locked until you wake up tomorrow."
 }
