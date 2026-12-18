@@ -389,6 +389,10 @@ Only propose actions clearly requested or directly implied by the user's message
                     setStroke(dp(1), 0xFF465779.toInt())
                 }
                 setOnClickListener {
+                    animate().cancel()
+                    scaleX = .96f; scaleY = .96f
+                    animate().scaleX(1f).scaleY(1f).setDuration(210).setInterpolator(OvershootInterpolator(1.08f)).start()
+                    performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                     val target = plannerAnchors[label]
                     if (target != null) {
                         val targetPos = IntArray(2)
@@ -746,6 +750,10 @@ Only propose actions clearly requested or directly implied by the user's message
                 }
                 tag = name
                 setOnClickListener {
+                    animate().cancel()
+                    scaleX = .97f; scaleY = .97f
+                    animate().scaleX(1f).scaleY(1f).setDuration(220).setInterpolator(OvershootInterpolator(1.1f)).start()
+                    performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                     activeCoach = name
                     for (j in 0 until coachRow.childCount) {
                         val child = coachRow.getChildAt(j) as TextView
