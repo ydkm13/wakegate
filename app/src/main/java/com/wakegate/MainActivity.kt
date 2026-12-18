@@ -29,30 +29,7 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.text.SimpleDateFormat
-import java.util.*
 
-class Aurora(c: Context) : View(c) {
-    var t = 0f
-    var shift = 0f
-    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val cols = intArrayOf(0xC8FFA9C4.toInt(), 0xC8FFD2A0.toInt(), 0xB4FFC4DA.toInt(), 0xB4FFE6B0.toInt())
-    private val fx = intArrayOf(1, 2, 1, 2)
-    private val fy = intArrayOf(1, 1, 2, 3)
-    private var sh: List<RadialGradient> = emptyList()
-    private var r = 0f
-
-    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
-        r = Math.max(w, h) * 0.7f
-        sh = cols.map { RadialGradient(0f, 0f, r, it, it and 0x00FFFFFF, Shader.TileMode.CLAMP) }
-    }
-
-    override fun onDraw(cv: Canvas) {
-        cv.drawColor(0xFFFFEEF1.toInt())
-        val w = width.toFloat(); val h = height.toFloat()
-        for (i in sh.indices) {
-            val x = w * (0.5f + 0.4f * Math.sin((t * fx[i] + i * 1.7f).toDouble()).toFloat()) - shift * (0.12f + 0.05f * i)
-            val y = h * (0.5f + 0.4f * Math.cos((t * fy[i] + i * 2.3f).toDouble()).toFloat())
-            p.shader = sh[i]
             cv.save(); cv.translate(x, y); cv.drawCircle(0f, 0f, r, p); cv.restore()
         }
     }
