@@ -12,13 +12,20 @@ import android.widget.Toast
 class GateService : AccessibilityService() {
     private var rec: BroadcastReceiver? = null
     private var cur = ""
+    private var last = 0L
     private val h = Handler(Looper.getMainLooper())
-    private val loop = object : Runnable { override fun run() { check(); h.postDelayed(this, 2000) } }
+    private val loop = object : Runnable { override fun run() { scan(); h.postDelayed(this, 2000) } }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
-        rec = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { Gate.autoAwake(c) } }
-        registerReceiver(rec, IntentFilter(Intent.ACTION_USER_PRESENT))
+        rec = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) {
+                if (i.action == Intent.ACTION_SCREEN_OFF) { cur = ""; last = 0L } else Gate.autoAwake(c)
+            }
+        }
+        val f = IntentFilter(Intent.ACTION_USER_PRESENT)
+        f.addAction(Intent.ACTION_SCREEN_OFF)
+        registerReceiver(rec, f)
         h.post(loop)
     }
 
@@ -28,12 +35,18 @@ class GateService : AccessibilityService() {
         super.onDestroy()
     }
 
-    private fun check() {
-        if (cur in Gate.BLOCKED && !Gate.allowed(this)) {
-            cur = ""
-            performGlobalAction(GLOBAL_ACTION_HOME)
-            Toast.makeText(this, Gate.message(this), Toast.LENGTH_SHORT).show()
-        }
+    private fun scan() {
+        val now = System.currentTimeMillis()
+        if (cur in Gate.BLOCKED) {
+            if (!Gate.allowed(this)) {
+                cur = ""; last = 0L
+                performGlobalAction(GLOBAL_ACTION_HOME)
+                Toast.makeText(this, Gate.message(this), Toast.LENGTH_SHORT).show()
+            } else {
+                if (last > 0L) Gate.addUsed(this, Math.min(now - last, 5000L))
+                last = now
+            }
+        } else last = 0L
     }
 
     override fun onAccessibilityEvent(e: AccessibilityEvent?) {
@@ -42,7 +55,7 @@ class GateService : AccessibilityService() {
         if (e.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             if (p != "com.android.systemui" && !p.contains("inputmethod")) cur = p
         } else if (p in Gate.BLOCKED) cur = p
-        check()
+        scan()
     }
 
     override fun onInterrupt() {}
