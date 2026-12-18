@@ -75,7 +75,6 @@ class Pager(c: Context, private val count: Int) : FrameLayout(c) {
                 }
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                if (!dragging) settle(pos.roundToInt())
                 tracker?.recycle(); tracker = null
             }
         }
@@ -94,7 +93,7 @@ class Pager(c: Context, private val count: Int) : FrameLayout(c) {
             MotionEvent.ACTION_MOVE -> {
                 tracker?.addMovement(e)
                 val dx = e.x - downX
-                if (!dragging && abs(dx) > slop && abs(dx) > abs(e.y - downY) * 1.12f) dragging = true
+                if (!dragging && abs(dx) > slop && abs(dx) > abs(e.y - downY) * 1.18f) dragging = true
                 if (dragging) {
                     val delta = e.x - lastX
                     lastX = e.x

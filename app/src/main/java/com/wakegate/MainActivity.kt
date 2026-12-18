@@ -76,6 +76,7 @@ class MainActivity : Activity() {
     private lateinit var moodCard: LinearLayout
     private lateinit var coachRow: LinearLayout
     private var activeCoach = "Daily coach"
+    private val plannerAnchors = linkedMapOf<String, View>()
     private var selectedDate = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
     private var undoSnapshot: Map<String, Any?>? = null
     private lateinit var lockLayer: FrameLayout
@@ -210,7 +211,7 @@ Only propose actions clearly requested or directly implied by the user's message
         }
         dock = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
-            setPadding(dp(12), dp(6), dp(12), dp(6)); background = glass(34, 0xD91B2947)
+            setPadding(dp(12), dp(6), dp(12), dp(6)); background = glass(34, 0xD91B2947.toInt())
         }
         appDockContainer.addView(dock, LinearLayout.LayoutParams(-1, -2))
         val bar = LinearLayout(this).apply {
@@ -288,12 +289,13 @@ Only propose actions clearly requested or directly implied by the user's message
 
     // ---------- home page ----------
     private fun plannerDashboard(): View {
+        plannerAnchors.clear()
         val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(28), dp(22), dp(150)) }
         c.addView(tv("YOUR PRIVATE SPACE", 11f, Pal.rose).apply { letterSpacing = .18f })
         c.addView(tv("Your planner", 34f, Pal.ink, true).apply { setPadding(0, dp(4), 0, dp(2)) })
         c.addView(tv("Everything in one calm, organized place.", 14f, Pal.muted).apply { setPadding(0, 0, 0, dp(8)) })
         val g = card()
-        c.addView(sectionLabel("DAILY RHYTHM", "Your everyday essentials"))
+        c.addView(sectionLabel("DAILY RHYTHM", "Your everyday essentials").also { plannerAnchors["Today"] = it })
         g.addView(header("\uD83C\uDF19  Social time", "\u2726 AI coach"))
         warn = tv("Blocking is off. Tap to turn it on.", 13f, Pal.rose).apply {
             setPadding(0, dp(10), 0, 0)
@@ -319,7 +321,7 @@ Only propose actions clearly requested or directly implied by the user's message
         c.addView(moodCard)
         buildMood()
 
-        c.addView(sectionLabel("WELLNESS", "Small habits that support your day"))
+        c.addView(sectionLabel("WELLNESS", "Small habits that support your day").also { plannerAnchors["Wellness"] = it })
         val w = card()
         w.addView(header("\uD83D\uDCA7  Water", "\u2726 AI coach"))
         val wr = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -347,7 +349,7 @@ Only propose actions clearly requested or directly implied by the user's message
         b.addView(OrbView(this), lp(-1, dp(210), 6))
         c.addView(b)
 
-        c.addView(sectionLabel("GROWTH & PROGRESS", "Your goals and little wins"))
+        c.addView(sectionLabel("GROWTH & PROGRESS", "Your goals and little wins").also { plannerAnchors["Growth"] = it })
         val y = card()
         y.addView(header("\uD83C\uDF38  2027"))
         yearSub = tv("", 14f, Pal.muted, true)
@@ -355,7 +357,7 @@ Only propose actions clearly requested or directly implied by the user's message
         y.addView(YearGrid(this) { idx -> dayDone(idx) }, lp(-1, -2, 10))
         c.addView(y)
         updateYear()
-        c.addView(sectionLabel("APP SHORTCUTS", "Your pinned apps, behind your PIN"))
+        c.addView(sectionLabel("APP SHORTCUTS", "Your pinned apps, behind your PIN").also { plannerAnchors["Apps"] = it })
         homeGrid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         c.addView(homeGrid)
         c.addView(sectionLabel("DOCK", "Your quick-launch favorites"))
@@ -363,6 +365,55 @@ Only propose actions clearly requested or directly implied by the user's message
         c.addView(appDockContainer)
 
         return c
+    }
+
+    private fun plannerNav(): View {
+        val scroller = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            clipToPadding = false
+            setPadding(0, dp(3), 0, dp(8))
+            contentDescription = "Planner sections. Swipe horizontally or choose a section."
+        }
+        val rail = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        listOf("Today", "Wellness", "Growth", "Apps", "AI").forEach { label ->
+            val item = tv(label, 13f, Pal.muted, true).apply {
+                gravity = Gravity.CENTER
+                isClickable = true
+                isFocusable = true
+                minimumHeight = dp(42)
+                setPadding(dp(15), dp(9), dp(15), dp(9))
+                contentDescription = "Go to $label section"
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(22).toFloat()
+                    setColor(0xFF1B2947.toInt())
+                    setStroke(dp(1), 0xFF465779.toInt())
+                }
+                setOnClickListener {
+                    val target = plannerAnchors[label]
+                    if (target != null) {
+                        val targetPos = IntArray(2)
+                        val scrollPos = IntArray(2)
+                        target.getLocationOnScreen(targetPos)
+                        chatScroll.getLocationOnScreen(scrollPos)
+                        chatScroll.smoothScrollTo(0, (chatScroll.scrollY + targetPos[1] - scrollPos[1] - dp(18)).coerceAtLeast(0))
+                        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    }
+                    for (i in 0 until rail.childCount) {
+                        val chip = rail.getChildAt(i) as TextView
+                        val chosen = chip.text.toString() == label
+                        chip.setTextColor(if (chosen) Color.WHITE else Pal.muted)
+                        chip.background = GradientDrawable().apply {
+                            cornerRadius = dp(22).toFloat()
+                            setColor(if (chosen) 0xFF31516B.toInt() else 0xFF1B2947.toInt())
+                            setStroke(dp(1), if (chosen) 0xFF65E8D5.toInt() else 0xFF465779.toInt())
+                        }
+                    }
+                }
+            }
+            rail.addView(item, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(8) })
+        }
+        scroller.addView(rail)
+        return scroller
     }
 
     private fun sectionLabel(title: String, subtitle: String): View = LinearLayout(this).apply {
@@ -631,7 +682,7 @@ Only propose actions clearly requested or directly implied by the user's message
         c.addView(tv("App Library", 36f, Pal.ink, true))
         search = EditText(this).apply {
             hint = "Search apps"; setTextColor(ink); setHintTextColor(muted); setSingleLine()
-            setPadding(dp(18), dp(10), dp(18), dp(10)); background = glass(26, 0xCC1B2947)
+            setPadding(dp(18), dp(10), dp(18), dp(10)); background = glass(26, 0xCC1B2947.toInt())
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14); bottomMargin = dp(6) }
             addTextChangedListener(object : TextWatcher {
                 override fun afterTextChanged(e: Editable?) { buildLib() }
@@ -656,9 +707,11 @@ Only propose actions clearly requested or directly implied by the user's message
         chatScroll = ScrollView(this).apply { isVerticalScrollBarEnabled = false; clipToPadding = false }
         val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(42), dp(22), dp(150)) }
         c.addView(tv("Your private space", 34f, Pal.ink, true))
-        c.addView(tv("Your planner, organized around you.", 14f, Pal.muted).apply { setPadding(0, dp(4), 0, dp(16)) })
-        c.addView(plannerDashboard(), LinearLayout.LayoutParams(-1, -2))
-        c.addView(tv("YOUR AI STUDIO", 11f, Pal.rose).apply { letterSpacing = .16f; setPadding(dp(2), dp(28), 0, dp(4)) })
+        c.addView(tv("Your planner, organized around you.", 14f, Pal.muted).apply { setPadding(0, dp(4), 0, dp(12)) })
+        val dashboard = plannerDashboard()
+        c.addView(plannerNav(), lp(-1, -2, 2))
+        c.addView(dashboard, LinearLayout.LayoutParams(-1, -2))
+        c.addView(tv("YOUR AI STUDIO", 11f, Pal.rose).apply { letterSpacing = .16f; setPadding(dp(2), dp(28), 0, dp(4)); plannerAnchors["AI"] = this })
         val hero = card().apply {
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
                 intArrayOf(0xF0212D4B.toInt(), 0xF0182542.toInt(), 0xF015203A.toInt())).apply {
@@ -681,13 +734,15 @@ Only propose actions clearly requested or directly implied by the user's message
         )
         coaches.forEach { (name, mark) ->
             val selected = name == activeCoach
-            val item = tv("$mark  $name", 13f, if (selected) Color.WHITE else Pal.rose).apply {
+            val item = tv("$mark  $name", 13f, if (selected) Color.WHITE else Pal.muted).apply {
                 gravity = Gravity.CENTER
+                isClickable = true; isFocusable = true; minimumHeight = dp(44)
+                contentDescription = "$name. Select AI coach."
                 setPadding(dp(15), dp(11), dp(15), dp(11))
                 background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                    if (selected) intArrayOf(Pal.rose, Pal.gold) else intArrayOf(0xE61B2947.toInt(), 0xE61B2947.toInt())).apply {
+                    if (selected) intArrayOf(Pal.cyan, Pal.violet) else intArrayOf(0xFF1B2947.toInt(), 0xFF17213B.toInt())).apply {
                     cornerRadius = dp(24).toFloat()
-                    if (!selected) setStroke(dp(1), 0xE61B2947.toInt())
+                    setStroke(dp(1), if (selected) 0xFF65E8D5.toInt() else 0xFF465779.toInt())
                 }
                 tag = name
                 setOnClickListener {
@@ -695,11 +750,11 @@ Only propose actions clearly requested or directly implied by the user's message
                     for (j in 0 until coachRow.childCount) {
                         val child = coachRow.getChildAt(j) as TextView
                         val on = child.tag == name
-                        child.setTextColor(if (on) Color.WHITE else Pal.rose)
+                        child.setTextColor(if (on) Color.WHITE else Pal.muted)
                         child.background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                            if (on) intArrayOf(Pal.rose, Pal.gold) else intArrayOf(0xE61B2947.toInt(), 0xE61B2947.toInt())).apply {
+                            if (on) intArrayOf(Pal.cyan, Pal.violet) else intArrayOf(0xFF1B2947.toInt(), 0xFF17213B.toInt())).apply {
                             cornerRadius = dp(24).toFloat()
-                            if (!on) setStroke(dp(1), 0xE61B2947.toInt())
+                            setStroke(dp(1), if (on) 0xFF65E8D5.toInt() else 0xFF465779.toInt())
                         }
                     }
                     addMsg("$name is ready. What would you like to work on?", false)
@@ -743,13 +798,16 @@ Only propose actions clearly requested or directly implied by the user's message
         composer.addView(tv("●", 17f, Pal.rose).apply {
             gravity = Gravity.CENTER
             setPadding(dp(12), dp(10), dp(12), dp(10))
-            contentDescription = "Speak"
+            contentDescription = "Speak your message"
+            isFocusable = true
             setOnClickListener { voiceInput() }
         })
         composer.addView(tv("↑", 23f, Color.WHITE).apply {
             gravity = Gravity.CENTER
             setPadding(dp(15), dp(8), dp(15), dp(8))
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Pal.rose, Pal.gold)).apply { cornerRadius = dp(24).toFloat() }
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Pal.cyan, Pal.violet)).apply { cornerRadius = dp(24).toFloat() }
+            contentDescription = "Send message"
+            isFocusable = true
             setOnClickListener { submit() }
         })
         c.addView(composer, lp(-1, -2, 12))
