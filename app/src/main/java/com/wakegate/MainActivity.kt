@@ -391,6 +391,7 @@ Only propose actions clearly requested or directly implied by the user's message
                     setColor(if (selectedInitially) 0xFF31516B.toInt() else 0xFF1B2947.toInt())
                     setStroke(dp(1), if (selectedInitially) 0xFF65E8D5.toInt() else 0xFF465779.toInt())
                 }
+                val categoryView = this
                 setOnClickListener {
                     animate().cancel()
                     scaleX = .96f; scaleY = .96f
@@ -403,7 +404,7 @@ Only propose actions clearly requested or directly implied by the user's message
                         target.getLocationOnScreen(targetPos)
                         chatScroll.getLocationOnScreen(scrollPos)
                         chatScroll.smoothScrollTo(0, (chatScroll.scrollY + targetPos[1] - scrollPos[1] - dp(18)).coerceAtLeast(0))
-                        scroller.post { scroller.smoothScrollTo((item.left - dp(24)).coerceAtLeast(0), 0) }
+                        scroller.post { scroller.smoothScrollTo((categoryView.left - dp(24)).coerceAtLeast(0), 0) }
                     }
                     for (i in 0 until rail.childCount) {
                         val chip = rail.getChildAt(i) as TextView
