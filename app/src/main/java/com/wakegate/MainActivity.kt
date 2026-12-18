@@ -71,6 +71,8 @@ class MainActivity : Activity() {
     private lateinit var input: EditText
     private lateinit var vaultBox: LinearLayout
     private lateinit var eventsCard: LinearLayout
+    private lateinit var notesCard: LinearLayout
+    private lateinit var moodCard: LinearLayout
     private lateinit var coachRow: LinearLayout
     private var activeCoach = "Daily coach"
     private var selectedDate = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
@@ -138,7 +140,19 @@ Only propose actions clearly requested or directly implied by the user's message
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         addView(tv(title, 19f, Pal.ink, true), LinearLayout.LayoutParams(0, -2, 1f))
-        if (chipText != null) addView(chip(chipText).apply { setOnClickListener { pager.settle(0) } })
+        if (chipText != null) addView(chip(chipText).apply {
+            setOnClickListener {
+                activeCoach = when {
+                    title.contains("Water", true) -> "Water coach"
+                    title.contains("Move", true) || title.contains("Workout", true) -> "Movement"
+                    title.contains("plan", true) || title.contains("Homework", true) -> "Study coach"
+                    title.contains("Breathe", true) -> "Mindset"
+                    title.contains("Social", true) -> "Daily coach"
+                    else -> "Daily coach"
+                }
+                pager.settle(0)
+            }
+        })
     }
     private fun hm(ms: Long): String { val m = ms / 60000; return "${m / 60}:${"%02d".format(m % 60)}" }
     private fun mmss(ms: Long): String { val s = ms / 1000; return "${s / 60}:${"%02d".format(s % 60)}" }
@@ -299,6 +313,12 @@ Only propose actions clearly requested or directly implied by the user's message
         eventsCard = card()
         c.addView(eventsCard)
         buildEvents()
+        notesCard = card()
+        c.addView(notesCard)
+        buildNotes()
+        moodCard = card()
+        c.addView(moodCard)
+        buildMood()
 
         val w = card()
         w.addView(header("\uD83D\uDCA7  Water", "\u2726 AI coach"))
@@ -362,7 +382,7 @@ Only propose actions clearly requested or directly implied by the user's message
             val title = o.optString("title")
             if (id.isNotBlank() && title.isNotBlank()) l.add(id to title)
         }
-        return l
+        return if (Gate.p(this).getString("mood_" + Gate.day(), "") == "Stormy") l.take(3) else l
     }
 
     private fun buildTasks() {
@@ -1007,6 +1027,21 @@ Only propose actions clearly requested or directly implied by the user's message
             .toString()
     }
 
+    private fun coachGuidance(): String = when (activeCoach) {
+        "Study coach" -> "Focus on school assignments, breaking work into clear steps, and realistic study blocks. Never invent homework or deadlines."
+        "Movement" -> "Focus on enjoyable, age-appropriate movement and rest. Never discuss weight, calories, body shape, or appearance."
+        "Sleep coach" -> "Focus on gentle evening routines and practical sleep habits. Do not diagnose sleep problems."
+        "Water coach" -> "Help the user log ordinary water intake without pressure or extreme targets. Never recommend excessive drinking."
+        "Mindset" -> "Be supportive and nonjudgmental. Help name a feeling and choose one manageable next step."
+        "Style coach" -> "Help plan outfits and organize clothing. Never compare bodies or judge physical features."
+        "Home coach" -> "Help with small room resets, chores, and household organization."
+        "Creative" -> "Help brainstorm art, baking, writing, and creative projects."
+        "Reading" -> "Help choose books, make gentle reading plans, and track pages or chapters."
+        "Language" -> "Make short, beginner-friendly language practice plans."
+        "Quests" -> "Suggest safe, realistic mini-challenges that build consistency without pressure."
+        else -> "Help coordinate the user's whole day and connect tasks, calendar, habits, and notes."
+    }
+
     private fun ask(q: String) {
         val key = Gate.p(this).getString("key", "") ?: ""
         if (key.isEmpty()) { setKey(); return }
@@ -1016,7 +1051,7 @@ Only propose actions clearly requested or directly implied by the user's message
             duration = 720; repeatCount = ValueAnimator.INFINITE; repeatMode = ValueAnimator.REVERSE; start()
         }
         val msgs = JSONArray()
-            .put(JSONObject().put("role", "system").put("content", sys + "\nCURRENT PLANNER CONTEXT:\n" + plannerContext()))
+            .put(JSONObject().put("role", "system").put("content", sys + "\nACTIVE COACH FOCUS:\n" + coachGuidance() + "\nCURRENT PLANNER CONTEXT:\n" + plannerContext()))
         for (i in maxOf(0, hist.length() - 8) until hist.length()) msgs.put(hist.get(i))
         hist.put(JSONObject().put("role", "user").put("content", q))
         msgs.put(JSONObject().put("role", "user").put("content", q))
@@ -1146,7 +1181,10 @@ Only propose actions clearly requested or directly implied by the user's message
                 }
                 "set_mood" -> {
                     val mood = a.optString("mood").trim().take(30)
-                    if (mood.isNotBlank()) { q.edit().putString("mood_" + Gate.day(), mood).apply(); summary.add("Logged mood: " + mood) }
+                    if (mood.isNotBlank()) {
+                        q.edit().putString("mood_" + Gate.day(), mood).apply()
+                        summary.add("Logged mood: " + mood)
+                    }
                 }
                 "add_note" -> {
                     val note = a.optString("text").trim().take(300)
@@ -1157,6 +1195,8 @@ Only propose actions clearly requested or directly implied by the user's message
         q.edit().putString("customTasks", custom.toString()).putString("events", events.toString()).putString("notes", notes.toString()).apply()
         buildTasks()
         if (::eventsCard.isInitialized) buildEvents()
+        if (::notesCard.isInitialized) buildNotes()
+        if (::moodCard.isInitialized) buildMood()
         updateWater(true)
         addMsg(if (summary.isEmpty()) "Nothing changed. I couldn't match those updates to your planner." else summary.joinToString("\n") + "\n\nYou can undo this update with one tap.", false)
         val undo = chip("↶  Undo update")
@@ -1181,6 +1221,8 @@ Only propose actions clearly requested or directly implied by the user's message
         undoSnapshot = null
         buildTasks()
         if (::eventsCard.isInitialized) buildEvents()
+        if (::notesCard.isInitialized) buildNotes()
+        if (::moodCard.isInitialized) buildMood()
         updateWater(true)
         Toast.makeText(this, "Planner update undone.", Toast.LENGTH_SHORT).show()
     }
@@ -1249,6 +1291,88 @@ Only propose actions clearly requested or directly implied by the user's message
             row.addView(tv(o.optString("title"), 14f, Pal.ink).apply { setPadding(dp(12), 0, 0, 0) }, LinearLayout.LayoutParams(0, -2, 1f))
             eventsCard.addView(row, lp(-1, -2, 5))
         }
+    }
+
+    private fun buildNotes() {
+        if (!::notesCard.isInitialized) return
+        notesCard.removeAllViews()
+        val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        head.addView(tv("Little notes", 20f, Pal.ink, true), LinearLayout.LayoutParams(0, -2, 1f))
+        head.addView(chip("+ Note").apply { setOnClickListener { addPlannerNote() } })
+        notesCard.addView(head)
+        val all = try { JSONArray(Gate.p(this).getString("notes", "[]")) } catch (_: Exception) { JSONArray() }
+        if (all.length() == 0) {
+            notesCard.addView(tv("Save ideas, reminders and little things to remember.", 13f, Pal.muted).apply { setPadding(0, dp(8), 0, 0) })
+            return
+        }
+        for (i in all.length() - 1 downTo maxOf(0, all.length() - 3)) {
+            val note = all.optJSONObject(i) ?: continue
+            val row = tv(note.optString("text"), 14f, Pal.ink).apply {
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+                background = glass(16, 0x55FFFFFF)
+                setOnLongClickListener {
+                    AlertDialog.Builder(this@MainActivity).setMessage("Delete this note?")
+                        .setNegativeButton("Keep", null).setPositiveButton("Delete") { _, _ ->
+                            val updated = JSONArray()
+                            for (j in 0 until all.length()) if (j != i) updated.put(all.get(j))
+                            Gate.p(this@MainActivity).edit().putString("notes", updated.toString()).apply()
+                            buildNotes()
+                        }.show()
+                    true
+                }
+            }
+            notesCard.addView(row, lp(-1, -2, 7))
+        }
+    }
+
+    private fun addPlannerNote() {
+        val edit = EditText(this).apply {
+            hint = "Write a thought or reminder"
+            minLines = 3
+            gravity = Gravity.TOP
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        }
+        AlertDialog.Builder(this).setTitle("A little note").setView(edit)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Save") { _, _ ->
+                val text = edit.text.toString().trim().take(300)
+                if (text.isNotBlank()) {
+                    val a = try { JSONArray(Gate.p(this).getString("notes", "[]")) } catch (_: Exception) { JSONArray() }
+                    a.put(JSONObject().put("text", text).put("date", Gate.day()))
+                    Gate.p(this).edit().putString("notes", a.toString()).apply()
+                    buildNotes()
+                }
+            }.show()
+    }
+
+    private fun buildMood() {
+        if (!::moodCard.isInitialized) return
+        moodCard.removeAllViews()
+        moodCard.addView(tv("How is today feeling?", 20f, Pal.ink, true))
+        val current = Gate.p(this).getString("mood_" + Gate.day(), "")
+        val choices = listOf("Bright", "Steady", "Cloudy", "Stormy")
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, dp(12), 0, 0) }
+        choices.forEach { mood ->
+            val active = mood == current
+            val item = tv(mood, 11f, if (active) Color.WHITE else Pal.rose).apply {
+                gravity = Gravity.CENTER
+                setPadding(dp(9), dp(10), dp(9), dp(10))
+                background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                    if (active) intArrayOf(Pal.rose, Pal.gold) else intArrayOf(0xDFFFFFFF.toInt(), 0xBFFFFFFF.toInt())).apply {
+                    cornerRadius = dp(18).toFloat()
+                    if (!active) setStroke(dp(1), 0x99FFFFFF.toInt())
+                }
+                setOnClickListener {
+                    Gate.p(this@MainActivity).edit().putString("mood_" + Gate.day(), mood).apply()
+                    buildMood()
+                    buildTasks()
+                    Toast.makeText(this@MainActivity, if (mood == "Stormy") "Minimum day. Three small things are enough." else "Mood saved.", Toast.LENGTH_SHORT).show()
+                }
+            }
+            row.addView(item, LinearLayout.LayoutParams(0, dp(42), 1f).apply { rightMargin = dp(5) })
+        }
+        moodCard.addView(row)
+        moodCard.addView(tv(if (current == "Stormy") "Minimum day is on. Three small tasks count today." else "Your plan can flex with your day.", 12f, Pal.muted).apply { setPadding(0, dp(8), 0, 0) })
     }
 
     private fun addCalendarEvent() {
