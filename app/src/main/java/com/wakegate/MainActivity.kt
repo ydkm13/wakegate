@@ -449,18 +449,6 @@ Only propose actions clearly requested or directly implied by the user's message
         c.addView(tv("A little room to breathe.\nA fresh start, every day.", 21f, Color.WHITE, true).apply {
             gravity = Gravity.CENTER; setLineSpacing(dp(5).toFloat(), 1f); setPadding(dp(10), dp(4), dp(10), dp(22))
         })
-        val openPlanner = pillBtn("Open planner  →").apply {
-            textSize = 14f
-            setPadding(dp(24), dp(13), dp(24), dp(13))
-            isClickable = true
-            isFocusable = true
-            contentDescription = "Open your private planner. Enter your PIN to continue."
-            setOnClickListener {
-                performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                pager.settle(0)
-            }
-        }
-        c.addView(openPlanner, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER; topMargin = dp(10) })
         frame.addView(c, FrameLayout.LayoutParams(-1, -1))
         contents.add(c)
         return frame
