@@ -24,6 +24,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.speech.RecognizerIntent
 import android.text.Editable
 import android.text.InputType
 import android.text.TextUtils
@@ -69,6 +70,11 @@ class MainActivity : Activity() {
     private lateinit var chatScroll: ScrollView
     private lateinit var input: EditText
     private lateinit var vaultBox: LinearLayout
+    private lateinit var eventsCard: LinearLayout
+    private lateinit var coachRow: LinearLayout
+    private var activeCoach = "Daily coach"
+    private var selectedDate = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+    private var undoSnapshot: Map<String, Any?>? = null
     private lateinit var lockLayer: FrameLayout
     private lateinit var pinTitle: TextView
     private lateinit var pinSub: TextView
@@ -90,7 +96,18 @@ class MainActivity : Activity() {
     private val ink = Pal.ink
     private val muted = Pal.muted
     private val rose = Pal.rose
-    private val sys = "You are a warm, concise personal assistant for a student's 2027 plan: wake at 5:30, lights out 9:30, a daily homework block, workouts, more water, fewer energy drinks, a clean room, reading, and baking. Keep answers short and kind."
+    private val sys = """You are Wake Gate's personal planner coach. You are inspired by a connected planner: the user can speak or type naturally, you understand their day, and you can propose updates that flow into their widgets and calendar.
+Be warm, practical, encouraging, concise, and age-appropriate. The user is a student. Help with school planning, routines, movement, sleep habits, hydration reminders, creativity, home tasks, reading, and goals. Never shame the user or make productivity feel like punishment. Never give medical, diet, calorie, supplement, or financial advice. Do not assume the user's schedule; use the supplied planner context.
+Return one valid JSON object only, with exactly these top-level keys: "reply" (a natural conversational answer) and "actions" (an array). Do not wrap it in markdown.
+Each action must be one of:
+{"type":"add_task","title":"short task"}
+{"type":"complete_task","title":"existing task title"}
+{"type":"add_water","amount":1}
+{"type":"add_event","title":"event title","date":"YYYY-MM-DD","time":"HH:mm"}
+{"type":"set_mood","mood":"one or two words"}
+{"type":"add_note","text":"short note"}
+Only propose actions clearly requested or directly implied by the user's message. Never invent events, dates, times, or completed tasks. If date/time is unclear, ask a question and return no action. Keep add_water amount between 1 and 4. Do not claim anything has changed yet. Actions are only proposals and the user must approve them. If the user asks for a plan or advice without requesting a change, return an empty actions array.
+"""
     private val offRec = object : BroadcastReceiver() { override fun onReceive(c: Context?, i: Intent?) { lock() } }
 
     // ---------- small helpers ----------
@@ -279,6 +296,9 @@ class MainActivity : Activity() {
         tasksCard = card()
         c.addView(tasksCard)
         buildTasks()
+        eventsCard = card()
+        c.addView(eventsCard)
+        buildEvents()
 
         val w = card()
         w.addView(header("\uD83D\uDCA7  Water", "\u2726 AI coach"))
@@ -335,6 +355,13 @@ class MainActivity : Activity() {
         l.add("room" to "5-minute room reset")
         l.add("read" to "Read 10 pages")
         l.add("night" to "Screens off 9:00, lights out 9:30")
+        val custom = try { JSONArray(Gate.p(this).getString("customTasks", "[]")) } catch (_: Exception) { JSONArray() }
+        for (i in 0 until custom.length()) {
+            val o = custom.optJSONObject(i) ?: continue
+            val id = o.optString("id")
+            val title = o.optString("title")
+            if (id.isNotBlank() && title.isNotBlank()) l.add(id to title)
+        }
         return l
     }
 
@@ -561,32 +588,112 @@ class MainActivity : Activity() {
     // ---------- studio (locked) ----------
     private fun chatPage(): View {
         val frame = FrameLayout(this)
-        chatScroll = ScrollView(this).apply { isVerticalScrollBarEnabled = false }
-        val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(24), dp(52), dp(24), dp(170)) }
-        c.addView(tv("Studio", 42f, Pal.ink, true))
-        c.addView(tv("Your planner vault and AI coach", 15f, Pal.muted, true))
+        chatScroll = ScrollView(this).apply { isVerticalScrollBarEnabled = false; clipToPadding = false }
+        val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(48), dp(22), dp(190)) }
+        c.addView(tv("Your planner studio", 34f, Pal.ink, true))
+        c.addView(tv("One conversation. Your whole day in sync.", 14f, Pal.muted).apply { setPadding(0, dp(4), 0, dp(16)) })
+        val hero = card().apply {
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xF9F4DDE8.toInt(), 0xE6FCEBD9.toInt(), 0xD9F5DDE8.toInt())).apply {
+                cornerRadius = dp(30).toFloat()
+                setStroke(dp(1), 0xCCFFFFFF.toInt())
+            }
+        }
+        hero.addView(tv("YOUR DAY, YOUR WAY", 11f, Pal.rose).apply { letterSpacing = .15f })
+        hero.addView(tv("Tell me once. I’ll help put it in the right place.", 21f, Pal.ink, true).apply { setPadding(0, dp(7), 0, dp(5)) })
+        hero.addView(tv("Tasks · calendar · habits · little wins", 13f, Pal.muted))
+        c.addView(hero)
+        c.addView(tv("Choose a coach", 21f, Pal.ink, true).apply { setPadding(dp(2), dp(22), 0, dp(8)) })
+        val coachScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
+        coachRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val coaches = listOf(
+            "Daily coach" to "✦", "Study coach" to "✎", "Movement" to "↗",
+            "Sleep coach" to "☾", "Water coach" to "◇", "Mindset" to "♡",
+            "Style coach" to "✧", "Home coach" to "⌂", "Creative" to "✿",
+            "Reading" to "▤", "Language" to "文", "Quests" to "★"
+        )
+        coaches.forEach { (name, mark) ->
+            val selected = name == activeCoach
+            val item = tv("$mark  $name", 13f, if (selected) Color.WHITE else Pal.rose).apply {
+                gravity = Gravity.CENTER
+                setPadding(dp(15), dp(11), dp(15), dp(11))
+                background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                    if (selected) intArrayOf(Pal.rose, Pal.gold) else intArrayOf(0xDFFFFFFF.toInt(), 0xBFFFFFFF.toInt())).apply {
+                    cornerRadius = dp(24).toFloat()
+                    if (!selected) setStroke(dp(1), 0x99FFFFFF.toInt())
+                }
+                tag = name
+                setOnClickListener {
+                    activeCoach = name
+                    for (j in 0 until coachRow.childCount) {
+                        val child = coachRow.getChildAt(j) as TextView
+                        val on = child.tag == name
+                        child.setTextColor(if (on) Color.WHITE else Pal.rose)
+                        child.background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                            if (on) intArrayOf(Pal.rose, Pal.gold) else intArrayOf(0xDFFFFFFF.toInt(), 0xBFFFFFFF.toInt())).apply {
+                            cornerRadius = dp(24).toFloat()
+                            if (!on) setStroke(dp(1), 0x99FFFFFF.toInt())
+                        }
+                    }
+                    addMsg("$name is ready. What would you like to work on?", false)
+                }
+            }
+            coachRow.addView(item, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(8) })
+        }
+        coachScroll.addView(coachRow)
+        c.addView(coachScroll)
         val vh = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(24), 0, dp(8)) }
-        vh.addView(tv("Planner vault", 22f, Pal.ink, true), LinearLayout.LayoutParams(0, -2, 1f))
+        vh.addView(tv("Planner inspiration", 21f, Pal.ink, true), LinearLayout.LayoutParams(0, -2, 1f))
         vh.addView(pillBtn("+ Add").apply { textSize = 13f; setPadding(dp(16), dp(8), dp(16), dp(8)); setOnClickListener { pickImage() } })
         c.addView(vh)
         vaultBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         c.addView(vaultBox)
-        c.addView(tv("Ask me", 22f, Pal.ink, true).apply { setPadding(0, dp(28), 0, dp(4)) })
+        c.addView(tv("Talk to your coach", 22f, Pal.ink, true).apply { setPadding(0, dp(26), 0, dp(4)) })
+        c.addView(tv("Try: “I finished homework and drank two glasses of water.”", 13f, Pal.muted).apply { setPadding(0, 0, 0, dp(10)) })
         thread = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         c.addView(thread)
-        addMsg("Hi! Ask me anything about your day.", false, false)
-        input = EditText(this).apply {
-            hint = "Type here"; background = null; textSize = 17f
-            setTextColor(ink); setHintTextColor(muted); setPadding(0, dp(22), 0, dp(8))
-            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEND; setSingleLine()
-            setOnEditorActionListener { _, _, _ -> submit(); true }
+        addMsg("Hi! I know the planner context shown below, so you don't have to explain everything twice. Tell me what happened or what you want to plan. I'll show any changes before applying them.", false, false)
+        val composer = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), dp(5), dp(7), dp(5))
+            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(0xF8FFFFFF.toInt(), 0xEFFFFFFF.toInt())).apply {
+                cornerRadius = dp(28).toFloat()
+                setStroke(dp(1), 0xCCFFFFFF.toInt())
+            }
+            elevation = dp(5).toFloat()
         }
-        c.addView(input)
-        c.addView(View(this).apply { setBackgroundColor(0x66D9547C) }, LinearLayout.LayoutParams(-1, dp(1)))
-        c.addView(tv("Send  \u2192", 16f, Pal.rose).apply { setPadding(0, dp(14), 0, 0); setOnClickListener { submit() } })
-        c.addView(tv("Set AI key", 12f, Pal.muted).apply { setPadding(0, dp(30), 0, 0); setOnClickListener { setKey() } })
-        c.addView(tv("Turn on blocking (one time)", 12f, Pal.muted).apply {
-            setPadding(0, dp(12), 0, 0)
+        input = EditText(this).apply {
+            hint = "Tell me about your day..."
+            background = null; textSize = 15f; minLines = 1; maxLines = 4
+            setTextColor(ink); setHintTextColor(muted); setPadding(dp(6), dp(10), dp(4), dp(10))
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEND
+            setOnEditorActionListener { _, action, _ ->
+                if (action == android.view.inputmethod.EditorInfo.IME_ACTION_SEND) { submit(); true } else false
+            }
+        }
+        composer.addView(input, LinearLayout.LayoutParams(0, -2, 1f))
+        composer.addView(tv("●", 17f, Pal.rose).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            contentDescription = "Speak"
+            setOnClickListener { voiceInput() }
+        })
+        composer.addView(tv("↑", 23f, Color.WHITE).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(15), dp(8), dp(15), dp(8))
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Pal.rose, Pal.gold)).apply { cornerRadius = dp(24).toFloat() }
+            setOnClickListener { submit() }
+        })
+        c.addView(composer, lp(-1, -2, 12))
+        c.addView(tv("Your AI key stays on this device.  ·  Set AI key", 12f, Pal.muted).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(16), 0, 0)
+            setOnClickListener { setKey() }
+        })
+        c.addView(tv("Turn on app blocking", 12f, Pal.muted).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(10), 0, 0)
             setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
         })
         chatScroll.addView(c)
@@ -787,6 +894,11 @@ class MainActivity : Activity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 8 && resultCode == RESULT_OK) {
+            val spoken = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+            if (!spoken.isNullOrBlank()) { input.setText(spoken); submit() }
+            return
+        }
         if (requestCode != 7 || resultCode != RESULT_OK) return
         val uri = data?.data ?: return
         val id = pendingId
@@ -818,13 +930,30 @@ class MainActivity : Activity() {
     }
 
     private fun addMsg(t: String, user: Boolean, scroll: Boolean = true): TextView {
-        val v = TextView(this).apply {
-            text = t; setTextColor(if (user) muted else ink); textSize = if (user) 14f else 17f
-            typeface = if (user) Typeface.create(Typeface.SERIF, Typeface.ITALIC) else Typeface.SERIF
-            setPadding(0, dp(16), 0, 0); alpha = 0f; translationY = dp(14).toFloat()
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = if (user) Gravity.END else Gravity.START
+            setPadding(0, dp(5), 0, dp(5))
         }
-        thread.addView(v)
-        v.animate().alpha(1f).translationY(0f).setDuration(420).start()
+        val v = TextView(this).apply {
+            text = t
+            setTextColor(if (user) Color.WHITE else ink)
+            textSize = 15f
+            typeface = if (user) Typeface.DEFAULT else Typeface.create("serif", Typeface.NORMAL)
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+            maxWidth = (resources.displayMetrics.widthPixels * .78f).toInt()
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                if (user) intArrayOf(Pal.rose, 0xFFE88B9D.toInt()) else intArrayOf(0xF7FFFFFF.toInt(), 0xE8FFF8F1.toInt())).apply {
+                cornerRadius = dp(22).toFloat()
+                if (!user) setStroke(dp(1), 0xBBFFFFFF.toInt())
+            }
+            alpha = 0f
+            translationY = dp(12).toFloat()
+            elevation = dp(2).toFloat()
+        }
+        row.addView(v)
+        thread.addView(row, LinearLayout.LayoutParams(-1, -2))
+        v.animate().alpha(1f).translationY(0f).setDuration(360).setInterpolator(DecelerateInterpolator(2f)).start()
         if (scroll) chatScroll.post { chatScroll.smoothScrollTo(0, chatScroll.getChildAt(0).height) }
         return v
     }
@@ -842,41 +971,305 @@ class MainActivity : Activity() {
         if (q.isNotEmpty()) { input.setText(""); ask(q) }
     }
 
+    private fun voiceInput() {
+        try {
+            val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_PROMPT, "Tell your planner coach")
+            }
+            startActivityForResult(i, 8)
+        } catch (_: Exception) {
+            Toast.makeText(this, "Voice input isn't available on this device.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun plannerContext(): String {
+        val q = Gate.p(this)
+        val tasks = JSONArray()
+        val d = Gate.day()
+        taskList().forEach { (id, title) ->
+            tasks.put(JSONObject().put("id", id).put("title", title).put("done", q.getBoolean("t_" + d + "_" + id, false)))
+        }
+        val events = JSONArray()
+        val saved = try { JSONArray(q.getString("events", "[]")) } catch (_: Exception) { JSONArray() }
+        for (i in 0 until saved.length()) {
+            val e = saved.optJSONObject(i) ?: continue
+            if (e.optString("date") >= selectedDate) events.put(e)
+        }
+        return JSONObject()
+            .put("today", SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()))
+            .put("selected_calendar_day", selectedDate)
+            .put("active_coach", activeCoach)
+            .put("today_tasks", tasks)
+            .put("water_glasses_today", q.getInt("w_" + Gate.day(), 0))
+            .put("mood_today", q.getString("mood_" + Gate.day(), "not logged"))
+            .put("upcoming_events", events)
+            .toString()
+    }
+
     private fun ask(q: String) {
         val key = Gate.p(this).getString("key", "") ?: ""
         if (key.isEmpty()) { setKey(); return }
         addMsg(q, true)
-        val v = addMsg("...", false)
-        val pa = ObjectAnimator.ofFloat(v, "alpha", 0.3f, 1f).apply {
-            duration = 700; repeatCount = ValueAnimator.INFINITE; repeatMode = ValueAnimator.REVERSE; start()
+        val v = addMsg("Thinking about your day…", false)
+        val pa = ObjectAnimator.ofFloat(v, "alpha", 0.45f, 1f).apply {
+            duration = 720; repeatCount = ValueAnimator.INFINITE; repeatMode = ValueAnimator.REVERSE; start()
         }
-        hist.put(JSONObject().put("role", "user").put("content", q))
-        val msgs = JSONArray().put(JSONObject().put("role", "system").put("content", sys))
+        val msgs = JSONArray()
+            .put(JSONObject().put("role", "system").put("content", sys + "\nCURRENT PLANNER CONTEXT:\n" + plannerContext()))
         for (i in maxOf(0, hist.length() - 8) until hist.length()) msgs.put(hist.get(i))
+        hist.put(JSONObject().put("role", "user").put("content", q))
+        msgs.put(JSONObject().put("role", "user").put("content", q))
         Thread {
             try {
-                val body = JSONObject().put("model", "llama-3.3-70b-versatile").put("messages", msgs)
+                val body = JSONObject()
+                    .put("model", "llama-3.3-70b-versatile")
+                    .put("temperature", 0.45)
+                    .put("response_format", JSONObject().put("type", "json_object"))
+                    .put("messages", msgs)
                 val c = URL("https://api.groq.com/openai/v1/chat/completions").openConnection() as HttpURLConnection
                 c.requestMethod = "POST"
-                c.setRequestProperty("Authorization", "Bearer $key")
+                c.connectTimeout = 20000
+                c.readTimeout = 45000
+                c.setRequestProperty("Authorization", "Bearer " + key)
                 c.setRequestProperty("Content-Type", "application/json")
                 c.doOutput = true
                 c.outputStream.use { it.write(body.toString().toByteArray()) }
                 val code = c.responseCode
                 val txt = (if (code < 300) c.inputStream else c.errorStream).bufferedReader().readText()
                 if (code >= 300) {
-                    val m = try { JSONObject(txt).getJSONObject("error").getString("message") } catch (e: Exception) { txt.take(120) }
-                    runOnUiThread { pa.cancel(); v.alpha = 1f; v.text = "AI error $code: $m" }
+                    val m = try { JSONObject(txt).getJSONObject("error").getString("message") } catch (_: Exception) { txt.take(140) }
+                    runOnUiThread { pa.cancel(); v.alpha = 1f; v.text = "AI error " + code + ": " + m }
                     return@Thread
                 }
-                val out = JSONObject(txt).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content").trim()
+                val raw = JSONObject(txt).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content").trim()
+                val parsed = try {
+                    val clean = raw.substring(raw.indexOf('{').coerceAtLeast(0), raw.lastIndexOf('}') + 1)
+                    JSONObject(clean)
+                } catch (_: Exception) { JSONObject().put("reply", raw).put("actions", JSONArray()) }
+                val reply = parsed.optString("reply", raw)
+                val actions = parsed.optJSONArray("actions") ?: JSONArray()
                 runOnUiThread {
-                    pa.cancel(); v.alpha = 1f; typeOut(v, out)
-                    hist.put(JSONObject().put("role", "assistant").put("content", out))
+                    pa.cancel(); v.alpha = 1f; typeOut(v, reply)
+                    hist.put(JSONObject().put("role", "assistant").put("content", reply))
+                    if (actions.length() > 0) showActionProposal(actions)
                 }
-            } catch (e: Exception) {
-                runOnUiThread { pa.cancel(); v.alpha = 1f; v.text = "Couldn't reach the AI. Check your internet connection." }
+            } catch (_: Exception) {
+                runOnUiThread { pa.cancel(); v.alpha = 1f; v.text = "I couldn't reach the AI. Check your connection and try again." }
             }
         }.start()
     }
+
+    private fun actionLabel(a: JSONObject): String = when (a.optString("type")) {
+        "add_task" -> "Add task: " + a.optString("title")
+        "complete_task" -> "Complete: " + a.optString("title")
+        "add_water" -> "Add " + a.optInt("amount", 1).coerceIn(1, 4) + " glass(es) of water"
+        "add_event" -> "Add " + a.optString("title") + " · " + a.optString("date") + " " + a.optString("time")
+        "set_mood" -> "Log mood: " + a.optString("mood")
+        "add_note" -> "Save note: " + a.optString("text")
+        else -> ""
+    }
+
+    private fun showActionProposal(actions: JSONArray) {
+        val valid = JSONArray()
+        val lines = mutableListOf<String>()
+        for (i in 0 until actions.length()) {
+            val a = actions.optJSONObject(i) ?: continue
+            val type = a.optString("type")
+            if (type !in setOf("add_task", "complete_task", "add_water", "add_event", "set_mood", "add_note")) continue
+            if (type == "add_task" && a.optString("title").isBlank()) continue
+            if (type == "complete_task" && a.optString("title").isBlank()) continue
+            if (type == "add_event" && (a.optString("title").isBlank() || !a.optString("date").matches(Regex("\\d{4}-\\d{2}-\\d{2}")) || !a.optString("time").matches(Regex("\\d{2}:\\d{2}")))) continue
+            if (type == "add_note" && a.optString("text").isBlank()) continue
+            valid.put(a)
+            actionLabel(a).takeIf { it.isNotBlank() }?.let { lines.add("• " + it) }
+        }
+        if (valid.length() == 0) return
+        val panel = card().apply {
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xF8FFF8F1.toInt(), 0xF6FBE7EE.toInt())).apply {
+                cornerRadius = dp(24).toFloat(); setStroke(dp(1), 0xCCFFFFFF.toInt())
+            }
+        }
+        panel.addView(tv("READY TO UPDATE YOUR PLANNER?", 10f, Pal.rose).apply { letterSpacing = .12f })
+        panel.addView(tv(lines.joinToString("\n"), 14f, Pal.ink).apply { setPadding(0, dp(8), 0, dp(12)) })
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        row.addView(pillBtn("Apply changes").apply {
+            textSize = 13f
+            setOnClickListener { applyActions(valid); panel.animate().alpha(0f).setDuration(180).withEndAction { thread.removeView(panel) }.start() }
+        })
+        row.addView(chip("Not now").apply { setOnClickListener { thread.removeView(panel) } }, lp(-2, -2).apply { leftMargin = dp(10) })
+        panel.addView(row)
+        thread.addView(panel, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+        chatScroll.post { chatScroll.smoothScrollTo(0, chatScroll.getChildAt(0).height) }
+    }
+
+    private fun applyActions(actions: JSONArray) {
+        undoSnapshot = HashMap(Gate.p(this).all)
+        val q = Gate.p(this)
+        val custom = try { JSONArray(q.getString("customTasks", "[]")) } catch (_: Exception) { JSONArray() }
+        val events = try { JSONArray(q.getString("events", "[]")) } catch (_: Exception) { JSONArray() }
+        val notes = try { JSONArray(q.getString("notes", "[]")) } catch (_: Exception) { JSONArray() }
+        val summary = mutableListOf<String>()
+        for (i in 0 until actions.length()) {
+            val a = actions.optJSONObject(i) ?: continue
+            when (a.optString("type")) {
+                "add_task" -> {
+                    val title = a.optString("title").trim().take(90)
+                    if (title.isNotBlank()) {
+                        val id = "custom_" + UUID.randomUUID().toString().take(8)
+                        custom.put(JSONObject().put("id", id).put("title", title))
+                        summary.add("Added " + title)
+                    }
+                }
+                "complete_task" -> {
+                    val title = a.optString("title").trim()
+                    val match = taskList().firstOrNull { it.second.equals(title, true) || it.second.contains(title, true) }
+                    if (match != null) {
+                        q.edit().putBoolean("t_" + Gate.day() + "_" + match.first, true).apply()
+                        summary.add("Completed " + match.second)
+                    }
+                }
+                "add_water" -> {
+                    val amount = a.optInt("amount", 1).coerceIn(1, 4)
+                    val k = "w_" + Gate.day()
+                    q.edit().putInt(k, (q.getInt(k, 0) + amount).coerceIn(0, 20)).apply()
+                    summary.add("Logged " + amount + " glass(es) of water")
+                }
+                "add_event" -> {
+                    val title = a.optString("title").trim().take(90)
+                    val date = a.optString("date")
+                    val time = a.optString("time")
+                    if (title.isNotBlank() && date.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) && time.matches(Regex("\\d{2}:\\d{2}"))) {
+                        events.put(JSONObject().put("id", UUID.randomUUID().toString()).put("title", title).put("date", date).put("time", time))
+                        summary.add("Added " + title + " to your calendar")
+                    }
+                }
+                "set_mood" -> {
+                    val mood = a.optString("mood").trim().take(30)
+                    if (mood.isNotBlank()) { q.edit().putString("mood_" + Gate.day(), mood).apply(); summary.add("Logged mood: " + mood) }
+                }
+                "add_note" -> {
+                    val note = a.optString("text").trim().take(300)
+                    if (note.isNotBlank()) { notes.put(JSONObject().put("text", note).put("date", Gate.day())); summary.add("Saved a note") }
+                }
+            }
+        }
+        q.edit().putString("customTasks", custom.toString()).putString("events", events.toString()).putString("notes", notes.toString()).apply()
+        buildTasks()
+        if (::eventsCard.isInitialized) buildEvents()
+        updateWater(true)
+        addMsg(if (summary.isEmpty()) "Nothing changed. I couldn't match those updates to your planner." else summary.joinToString("\n") + "\n\nYou can undo this update with one tap.", false)
+        val undo = chip("↶  Undo update")
+        undo.setOnClickListener { undoLastUpdate(); (undo.parent as? ViewGroup)?.removeView(undo) }
+        thread.addView(undo, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(6) })
+    }
+
+    private fun undoLastUpdate() {
+        val snap = undoSnapshot ?: return
+        val e = Gate.p(this).edit().clear()
+        snap.forEach { (k, v) ->
+            when (v) {
+                is String -> e.putString(k, v)
+                is Int -> e.putInt(k, v)
+                is Long -> e.putLong(k, v)
+                is Boolean -> e.putBoolean(k, v)
+                is Float -> e.putFloat(k, v)
+                is Set<*> -> e.putStringSet(k, v.filterIsInstance<String>().toSet())
+            }
+        }
+        e.apply()
+        undoSnapshot = null
+        buildTasks()
+        if (::eventsCard.isInitialized) buildEvents()
+        updateWater(true)
+        Toast.makeText(this, "Planner update undone.", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun buildEvents() {
+        if (!::eventsCard.isInitialized) return
+        eventsCard.removeAllViews()
+        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        header.addView(tv("Your week", 20f, Pal.ink, true), LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(chip("+ Event").apply { setOnClickListener { addCalendarEvent() } })
+        eventsCard.addView(header)
+        val week = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(12), 0, dp(8)) }
+        val base = Calendar.getInstance()
+        val dayNum = base.get(Calendar.DAY_OF_WEEK)
+        base.add(Calendar.DAY_OF_YEAR, -(dayNum - Calendar.MONDAY + if (dayNum == Calendar.SUNDAY) 7 else 0))
+        for (i in 0..6) {
+            val cal = base.clone() as Calendar
+            cal.add(Calendar.DAY_OF_YEAR, i)
+            val key = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(cal.time)
+            val active = key == selectedDate
+            val dayName = SimpleDateFormat("EE", Locale.US).format(cal.time)
+            val dayNo = SimpleDateFormat("d", Locale.US).format(cal.time)
+            val tile = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+                setPadding(dp(5), dp(8), dp(5), dp(8))
+                background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                    if (active) intArrayOf(Pal.rose, 0xFFE88B9D.toInt()) else intArrayOf(0xCFFFFFFF.toInt(), 0x99FFFFFF.toInt())).apply {
+                    cornerRadius = dp(18).toFloat()
+                    if (!active) setStroke(dp(1), 0x88FFFFFF.toInt())
+                }
+                setOnClickListener { selectedDate = key; buildEvents() }
+            }
+            tile.addView(tv(dayName, 10f, if (active) Color.WHITE else Pal.muted))
+            tile.addView(tv(dayNo, 16f, if (active) Color.WHITE else Pal.ink, true).apply { setPadding(0, dp(3), 0, 0) })
+            week.addView(tile, LinearLayout.LayoutParams(0, dp(58), 1f).apply { rightMargin = dp(4) })
+        }
+        eventsCard.addView(week)
+        val allEvents = try { JSONArray(Gate.p(this).getString("events", "[]")) } catch (_: Exception) { JSONArray() }
+        val todays = mutableListOf<JSONObject>()
+        for (i in 0 until allEvents.length()) {
+            val o = allEvents.optJSONObject(i) ?: continue
+            if (o.optString("date") == selectedDate) todays.add(o)
+        }
+        todays.sortBy { it.optString("time") }
+        if (todays.isEmpty()) eventsCard.addView(tv("A little space to plan. Tap + Event or tell your coach what’s coming up.", 13f, Pal.muted).apply { setPadding(0, dp(4), 0, dp(4)) })
+        todays.forEach { o ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(10), dp(10), dp(10), dp(10))
+                background = glass(16, 0x55FFFFFF)
+                setOnLongClickListener {
+                    AlertDialog.Builder(this@MainActivity).setMessage("Remove " + o.optString("title") + " from your calendar?")
+                        .setNegativeButton("Keep", null).setPositiveButton("Remove") { _, _ ->
+                            val updated = JSONArray()
+                            for (j in 0 until allEvents.length()) {
+                                val item = allEvents.optJSONObject(j) ?: continue
+                                if (item.optString("id") != o.optString("id")) updated.put(item)
+                            }
+                            Gate.p(this@MainActivity).edit().putString("events", updated.toString()).apply()
+                            buildEvents()
+                        }.show()
+                    true
+                }
+            }
+            row.addView(tv(o.optString("time"), 12f, Pal.rose, true))
+            row.addView(tv(o.optString("title"), 14f, Pal.ink).apply { setPadding(dp(12), 0, 0, 0) }, LinearLayout.LayoutParams(0, -2, 1f))
+            eventsCard.addView(row, lp(-1, -2, 5))
+        }
+    }
+
+    private fun addCalendarEvent() {
+        val title = EditText(this).apply { hint = "Event name" }
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), 0); addView(title) }
+        AlertDialog.Builder(this).setTitle("Add to your week").setView(box)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Choose date and time") { _, _ ->
+                val now = Calendar.getInstance()
+                android.app.DatePickerDialog(this, { _, y, m, d ->
+                    android.app.TimePickerDialog(this, { _, hour, minute ->
+                        val date = "%04d-%02d-%02d".format(y, m + 1, d)
+                        val time = "%02d:%02d".format(hour, minute)
+                        val a = try { JSONArray(Gate.p(this).getString("events", "[]")) } catch (_: Exception) { JSONArray() }
+                        a.put(JSONObject().put("id", UUID.randomUUID().toString()).put("title", title.text.toString().ifBlank { "New event" }).put("date", date).put("time", time))
+                        Gate.p(this).edit().putString("events", a.toString()).apply()
+                        selectedDate = date
+                        buildEvents()
+                    }, now.get(Calendar.HOUR_OF_DAY), 0, false).show()
+                }, now.get(Calendar.YEAR), now.get(Calendar.MONTH), now.get(Calendar.DAY_OF_MONTH)).show()
+            }.show()
+    }
+
 }
