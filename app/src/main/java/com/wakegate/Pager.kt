@@ -16,7 +16,7 @@ class Pager(c: Context, private val count: Int) : FrameLayout(c) {
     var pos = 1f
     var onPos: ((Float) -> Unit)? = null
     var onSettle: ((Int) -> Unit)? = null
-    private val slop = (ViewConfiguration.get(c).scaledTouchSlop * 0.55f).coerceAtLeast(4f)
+    private val slop = (ViewConfiguration.get(c).scaledTouchSlop * 0.48f).coerceAtLeast(4f)
     private val minFling = ViewConfiguration.get(c).scaledMinimumFlingVelocity * 0.65f
     private var downX = 0f
     private var downY = 0f
@@ -41,7 +41,7 @@ class Pager(c: Context, private val count: Int) : FrameLayout(c) {
         val end = target.coerceIn(0, count - 1).toFloat()
         anim?.cancel()
         anim = ValueAnimator.ofFloat(pos, end).apply {
-            duration = 360
+            duration = 420
             interpolator = PathInterpolator(0.22f, 1f, 0.36f, 1f)
             addUpdateListener { moveTo(it.animatedValue as Float) }
             addListener(object : AnimatorListenerAdapter() {
@@ -67,7 +67,7 @@ class Pager(c: Context, private val count: Int) : FrameLayout(c) {
                 tracker?.addMovement(e)
                 val dx = e.x - downX
                 val dy = e.y - downY
-                if (!dragging && abs(dx) > slop && abs(dx) > abs(dy) * 1.12f) {
+                if (!dragging && abs(dx) > slop && abs(dx) > abs(dy) * 1.18f) {
                     dragging = true
                     parent?.requestDisallowInterceptTouchEvent(true)
                     lastX = e.x
@@ -115,7 +115,9 @@ class Pager(c: Context, private val count: Int) : FrameLayout(c) {
                         distance < -0.22f -> startIndex - 1
                         else -> pos.roundToInt()
                     }
-                    settle(target)
+                    val destination = target.coerceIn(0, count - 1)
+                    settle(destination)
+                    if (destination != startIndex) performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
                 } else settle(pos.roundToInt())
                 tracker?.recycle(); tracker = null
                 dragging = false

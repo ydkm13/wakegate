@@ -122,19 +122,22 @@ Only propose actions clearly requested or directly implied by the user's message
         text = t; textSize = sp; setTextColor(col); if (serif) typeface = Typeface.SERIF
     }
     private fun lp(w: Int, hh: Int, top: Int = 0) = LinearLayout.LayoutParams(w, hh).apply { topMargin = dp(top) }
-    private fun chip(t: String) = tv(t, 12f, Pal.rose).apply { setPadding(dp(12), dp(5), dp(12), dp(5)); background = glass(20, 0x26D9547C) }
+    private fun chip(t: String) = tv(t, 12f, Pal.cyan).apply {
+        setPadding(dp(12), dp(7), dp(12), dp(7))
+        background = GradientDrawable().apply { cornerRadius = dp(20).toFloat(); setColor(0x263ED8C8); setStroke(dp(1), 0x6659BFB8) }
+    }
     private fun pillBtn(t: String) = tv(t, 15f, Color.WHITE).apply {
         gravity = Gravity.CENTER
         setPadding(dp(22), dp(11), dp(22), dp(11))
-        background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Pal.rose, Pal.gold)).apply { cornerRadius = dp(26).toFloat() }
+        background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Pal.cyan, Pal.violet)).apply { cornerRadius = dp(26).toFloat() }
     }
     private fun card(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(18), dp(16), dp(18), dp(16))
-        background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xB3FFFFFF.toInt(), 0x66FFFFFF)).apply {
-            cornerRadius = dp(30).toFloat(); setStroke(dp(1), 0xCCFFFFFF.toInt())
+        background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xE61B2947.toInt(), 0xE6121D36.toInt())).apply {
+            cornerRadius = dp(26).toFloat(); setStroke(dp(1), 0x665E789F)
         }
-        elevation = dp(4).toFloat()
+        elevation = dp(3).toFloat()
         layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) }
     }
     private fun header(title: String, chipText: String? = null): LinearLayout = LinearLayout(this).apply {
@@ -207,7 +210,7 @@ Only propose actions clearly requested or directly implied by the user's message
         }
         dock = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
-            setPadding(dp(12), dp(6), dp(12), dp(6)); background = glass(34, 0x59FFFFFF)
+            setPadding(dp(12), dp(6), dp(12), dp(6)); background = glass(34, 0xD91B2947)
         }
         appDockContainer.addView(dock, LinearLayout.LayoutParams(-1, -2))
         val bar = LinearLayout(this).apply {
@@ -285,7 +288,7 @@ Only propose actions clearly requested or directly implied by the user's message
 
     // ---------- home page ----------
     private fun plannerDashboard(): View {
-        val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(28), dp(22), dp(190)) }
+        val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(28), dp(22), dp(150)) }
         c.addView(tv("YOUR PRIVATE SPACE", 11f, Pal.rose).apply { letterSpacing = .18f })
         c.addView(tv("Your planner", 34f, Pal.ink, true).apply { setPadding(0, dp(4), 0, dp(2)) })
         c.addView(tv("Everything in one calm, organized place.", 14f, Pal.muted).apply { setPadding(0, 0, 0, dp(8)) })
@@ -376,13 +379,13 @@ Only propose actions clearly requested or directly implied by the user's message
             gravity = Gravity.CENTER
             setPadding(dp(28), dp(40), dp(28), dp(130))
         }
-        greet = tv("", 11f, 0xFFE6C7F2.toInt()).apply { letterSpacing = .18f; gravity = Gravity.CENTER }
+        greet = tv("", 11f, 0xFFB9A4FF.toInt()).apply { letterSpacing = .18f; gravity = Gravity.CENTER }
         clock = DotText(this, dp(8).toFloat())
-        date = tv("", 16f, 0xFFBAC8E8.toInt(), true).apply { gravity = Gravity.CENTER; setPadding(0, dp(12), 0, dp(28)) }
+        date = tv("", 16f, 0xFFD4DDF5.toInt(), true).apply { gravity = Gravity.CENTER; setPadding(0, dp(12), 0, dp(28)) }
         c.addView(greet)
         c.addView(clock, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER; topMargin = dp(14) })
         c.addView(date)
-        c.addView(tv("✦  YOUR SPACE, YOUR PACE  ✦", 11f, 0xFFE9B8D5.toInt()).apply {
+        c.addView(tv("✦  YOUR SPACE, YOUR PACE  ✦", 11f, 0xFF7CE9DA.toInt()).apply {
             letterSpacing = .16f; gravity = Gravity.CENTER; setPadding(0, dp(20), 0, dp(10))
         })
         c.addView(tv("A little room to breathe.\nA fresh start, every day.", 21f, Color.WHITE, true).apply {
@@ -393,8 +396,12 @@ Only propose actions clearly requested or directly implied by the user's message
             setPadding(dp(18), dp(12), dp(18), dp(12))
             background = GradientDrawable().apply { cornerRadius = dp(28).toFloat(); setColor(0x331D2A50); setStroke(dp(1), 0x557F91D9) }
         }
-        hint.addView(tv("‹", 25f, 0xFFE9B8D5.toInt(), true).apply { setPadding(0, 0, dp(10), 0) })
-        hint.addView(tv("Swipe right for your private space", 13f, 0xFFD4D9F0.toInt()))
+        hint.addView(tv("‹", 25f, 0xFF7CE9DA.toInt(), true).apply { setPadding(0, 0, dp(10), 0) })
+        hint.addView(tv("Swipe right for your private space", 13f, 0xFFC5D0EC.toInt()))
+        hint.isClickable = true
+        hint.isFocusable = true
+        hint.contentDescription = "Open your private planner. Enter your PIN to continue."
+        hint.setOnClickListener { pager.settle(0); hint.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }
         c.addView(hint, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER; topMargin = dp(12) })
         frame.addView(c, FrameLayout.LayoutParams(-1, -1))
         contents.add(c)
@@ -624,7 +631,7 @@ Only propose actions clearly requested or directly implied by the user's message
         c.addView(tv("App Library", 36f, Pal.ink, true))
         search = EditText(this).apply {
             hint = "Search apps"; setTextColor(ink); setHintTextColor(muted); setSingleLine()
-            setPadding(dp(18), dp(10), dp(18), dp(10)); background = glass(26, 0x66FFFFFF)
+            setPadding(dp(18), dp(10), dp(18), dp(10)); background = glass(26, 0xCC1B2947)
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14); bottomMargin = dp(6) }
             addTextChangedListener(object : TextWatcher {
                 override fun afterTextChanged(e: Editable?) { buildLib() }
@@ -647,16 +654,16 @@ Only propose actions clearly requested or directly implied by the user's message
     private fun chatPage(): View {
         val frame = FrameLayout(this)
         chatScroll = ScrollView(this).apply { isVerticalScrollBarEnabled = false; clipToPadding = false }
-        val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(48), dp(22), dp(190)) }
+        val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(42), dp(22), dp(150)) }
         c.addView(tv("Your private space", 34f, Pal.ink, true))
         c.addView(tv("Your planner, organized around you.", 14f, Pal.muted).apply { setPadding(0, dp(4), 0, dp(16)) })
         c.addView(plannerDashboard(), LinearLayout.LayoutParams(-1, -2))
         c.addView(tv("YOUR AI STUDIO", 11f, Pal.rose).apply { letterSpacing = .16f; setPadding(dp(2), dp(28), 0, dp(4)) })
         val hero = card().apply {
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(0xF9F4DDE8.toInt(), 0xE6FCEBD9.toInt(), 0xD9F5DDE8.toInt())).apply {
+                intArrayOf(0xF0212D4B.toInt(), 0xF0182542.toInt(), 0xF015203A.toInt())).apply {
                 cornerRadius = dp(30).toFloat()
-                setStroke(dp(1), 0xCCFFFFFF.toInt())
+                setStroke(dp(1), 0x805E789F.toInt())
             }
         }
         hero.addView(tv("YOUR DAY, YOUR WAY", 11f, Pal.rose).apply { letterSpacing = .15f })
@@ -678,9 +685,9 @@ Only propose actions clearly requested or directly implied by the user's message
                 gravity = Gravity.CENTER
                 setPadding(dp(15), dp(11), dp(15), dp(11))
                 background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                    if (selected) intArrayOf(Pal.rose, Pal.gold) else intArrayOf(0xDFFFFFFF.toInt(), 0xBFFFFFFF.toInt())).apply {
+                    if (selected) intArrayOf(Pal.rose, Pal.gold) else intArrayOf(0xE61B2947.toInt(), 0xE61B2947.toInt())).apply {
                     cornerRadius = dp(24).toFloat()
-                    if (!selected) setStroke(dp(1), 0x99FFFFFF.toInt())
+                    if (!selected) setStroke(dp(1), 0xE61B2947.toInt())
                 }
                 tag = name
                 setOnClickListener {
@@ -690,9 +697,9 @@ Only propose actions clearly requested or directly implied by the user's message
                         val on = child.tag == name
                         child.setTextColor(if (on) Color.WHITE else Pal.rose)
                         child.background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                            if (on) intArrayOf(Pal.rose, Pal.gold) else intArrayOf(0xDFFFFFFF.toInt(), 0xBFFFFFFF.toInt())).apply {
+                            if (on) intArrayOf(Pal.rose, Pal.gold) else intArrayOf(0xE61B2947.toInt(), 0xE61B2947.toInt())).apply {
                             cornerRadius = dp(24).toFloat()
-                            if (!on) setStroke(dp(1), 0x99FFFFFF.toInt())
+                            if (!on) setStroke(dp(1), 0xE61B2947.toInt())
                         }
                     }
                     addMsg("$name is ready. What would you like to work on?", false)
@@ -717,9 +724,9 @@ Only propose actions clearly requested or directly implied by the user's message
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(14), dp(5), dp(7), dp(5))
-            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(0xF8FFFFFF.toInt(), 0xEFFFFFFF.toInt())).apply {
+            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(0xF01B2947.toInt(), 0xE61B2947.toInt())).apply {
                 cornerRadius = dp(28).toFloat()
-                setStroke(dp(1), 0xCCFFFFFF.toInt())
+                setStroke(dp(1), 0x805E789F.toInt())
             }
             elevation = dp(5).toFloat()
         }
@@ -771,19 +778,19 @@ Only propose actions clearly requested or directly implied by the user's message
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
             setPadding(dp(24), dp(30), dp(24), dp(30))
-            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xFF141D3B.toInt(), 0xFF10172F.toInt())).apply {
-                cornerRadius = dp(32).toFloat(); setStroke(dp(1), 0x667F91D9)
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xFF1B2947.toInt(), 0xFF101A31.toInt())).apply {
+                cornerRadius = dp(30).toFloat(); setStroke(dp(1), 0xFF536A91.toInt())
             }
             elevation = dp(12).toFloat()
         }
-        col.addView(tv("✦  ✧  ✦", 18f, 0xFFE8B9DF.toInt()))
+        col.addView(tv("✦  ✧  ✦", 18f, 0xFFB9A4FF.toInt()))
         pinTitle = tv("", 26f, Color.WHITE, true)
-        pinSub = tv("", 14f, 0xFFD2D9F1.toInt(), true)
+        pinSub = tv("", 14f, 0xFFC5D0EC.toInt(), true)
         col.addView(pinTitle, lp(-2, -2, 10)); col.addView(pinSub, lp(-2, -2, 4))
         pinDots = LinearLayout(this).apply { gravity = Gravity.CENTER }
         repeat(4) {
             pinDots.addView(View(this).apply {
-                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xFFE8B9DF.toInt()) }
+                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xFFB9A4FF.toInt()) }
                 layoutParams = LinearLayout.LayoutParams(dp(14), dp(14)).apply { setMargins(dp(9), 0, dp(9), 0) }
             })
         }
@@ -795,7 +802,7 @@ Only propose actions clearly requested or directly implied by the user's message
                 val kv = tv(k, 26f, Color.WHITE, true).apply {
                     gravity = Gravity.CENTER
                     if (k.isNotEmpty()) {
-                        background = GradientDrawable().apply { cornerRadius = dp(40).toFloat(); setColor(0xFF263153.toInt()); setStroke(dp(1), 0x668FA1E8) }
+                        background = GradientDrawable().apply { cornerRadius = dp(40).toFloat(); setColor(0xFF273957.toInt()); setStroke(dp(1), 0xFF607DAA.toInt()) }
                         setOnClickListener { v ->
                             v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                             v.animate().scaleX(0.88f).scaleY(0.88f).setDuration(70).withEndAction {
@@ -1007,9 +1014,9 @@ Only propose actions clearly requested or directly implied by the user's message
             setPadding(dp(16), dp(12), dp(16), dp(12))
             maxWidth = (resources.displayMetrics.widthPixels * .78f).toInt()
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                if (user) intArrayOf(Pal.rose, 0xFFE88B9D.toInt()) else intArrayOf(0xF7FFFFFF.toInt(), 0xE8FFF8F1.toInt())).apply {
+                if (user) intArrayOf(Pal.rose, 0xFFB9A4FF.toInt()) else intArrayOf(0xF01B2947.toInt(), 0xF0182542.toInt())).apply {
                 cornerRadius = dp(22).toFloat()
-                if (!user) setStroke(dp(1), 0xBBFFFFFF.toInt())
+                if (!user) setStroke(dp(1), 0xE61B2947.toInt())
             }
             alpha = 0f
             translationY = dp(12).toFloat()
@@ -1165,8 +1172,8 @@ Only propose actions clearly requested or directly implied by the user's message
         }
         if (valid.length() == 0) return
         val panel = card().apply {
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xF8FFF8F1.toInt(), 0xF6FBE7EE.toInt())).apply {
-                cornerRadius = dp(24).toFloat(); setStroke(dp(1), 0xCCFFFFFF.toInt())
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xF01B2947.toInt(), 0xF01B2947.toInt())).apply {
+                cornerRadius = dp(24).toFloat(); setStroke(dp(1), 0x805E789F.toInt())
             }
         }
         panel.addView(tv("READY TO UPDATE YOUR PLANNER?", 10f, Pal.rose).apply { letterSpacing = .12f })
@@ -1293,9 +1300,9 @@ Only propose actions clearly requested or directly implied by the user's message
                 orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
                 setPadding(dp(5), dp(8), dp(5), dp(8))
                 background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                    if (active) intArrayOf(Pal.rose, 0xFFE88B9D.toInt()) else intArrayOf(0xCFFFFFFF.toInt(), 0x99FFFFFF.toInt())).apply {
+                    if (active) intArrayOf(Pal.rose, 0xFFB9A4FF.toInt()) else intArrayOf(0x805E789F.toInt(), 0xE61B2947.toInt())).apply {
                     cornerRadius = dp(18).toFloat()
-                    if (!active) setStroke(dp(1), 0x88FFFFFF.toInt())
+                    if (!active) setStroke(dp(1), 0xE61B2947.toInt())
                 }
                 setOnClickListener { selectedDate = key; buildEvents() }
             }
@@ -1316,7 +1323,7 @@ Only propose actions clearly requested or directly implied by the user's message
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(10), dp(10), dp(10), dp(10))
-                background = glass(16, 0x55FFFFFF)
+                background = glass(16, 0x665E789F)
                 setOnLongClickListener {
                     AlertDialog.Builder(this@MainActivity).setMessage("Remove " + o.optString("title") + " from your calendar?")
                         .setNegativeButton("Keep", null).setPositiveButton("Remove") { _, _ ->
@@ -1353,7 +1360,7 @@ Only propose actions clearly requested or directly implied by the user's message
             val note = all.optJSONObject(i) ?: continue
             val row = tv(note.optString("text"), 14f, Pal.ink).apply {
                 setPadding(dp(12), dp(10), dp(12), dp(10))
-                background = glass(16, 0x55FFFFFF)
+                background = glass(16, 0x665E789F)
                 setOnLongClickListener {
                     AlertDialog.Builder(this@MainActivity).setMessage("Delete this note?")
                         .setNegativeButton("Keep", null).setPositiveButton("Delete") { _, _ ->
@@ -1402,9 +1409,9 @@ Only propose actions clearly requested or directly implied by the user's message
                 gravity = Gravity.CENTER
                 setPadding(dp(9), dp(10), dp(9), dp(10))
                 background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                    if (active) intArrayOf(Pal.rose, Pal.gold) else intArrayOf(0xDFFFFFFF.toInt(), 0xBFFFFFFF.toInt())).apply {
+                    if (active) intArrayOf(Pal.rose, Pal.gold) else intArrayOf(0xE61B2947.toInt(), 0xE61B2947.toInt())).apply {
                     cornerRadius = dp(18).toFloat()
-                    if (!active) setStroke(dp(1), 0x99FFFFFF.toInt())
+                    if (!active) setStroke(dp(1), 0xE61B2947.toInt())
                 }
                 setOnClickListener {
                     Gate.p(this@MainActivity).edit().putString("mood_" + Gate.day(), mood).apply()

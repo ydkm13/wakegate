@@ -18,10 +18,15 @@ import java.util.Calendar
 fun Context.dp(x: Int): Int = (x * resources.displayMetrics.density).toInt()
 
 object Pal {
-    val ink = Color.parseColor("#3B1F2B")
-    val muted = Color.parseColor("#8A6572")
-    val rose = Color.parseColor("#D9547C")
-    val gold = Color.parseColor("#F0A63A")
+    val ink = Color.parseColor("#F2F4FF")
+    val muted = Color.parseColor("#A7B2D2")
+    val rose = Color.parseColor("#D7B7FF")
+    val gold = Color.parseColor("#65E8D5")
+    val cyan = Color.parseColor("#65E8D5")
+    val violet = Color.parseColor("#A98BFF")
+    val surface = Color.parseColor("#17213B")
+    val surfaceRaised = Color.parseColor("#202C4B")
+    val outline = Color.parseColor("#465779")
 }
 
 class DotText(c: Context, var cell: Float) : View(c) {
@@ -29,7 +34,7 @@ class DotText(c: Context, var cell: Float) : View(c) {
         set(v) { field = v; requestLayout(); invalidate() }
     private val on = Paint(Paint.ANTI_ALIAS_FLAG)
     private val glow = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val off = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x14D9547C }
+    private val off = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x1A65E8D5 }
 
     companion object {
         val F = mapOf(
@@ -55,7 +60,7 @@ class DotText(c: Context, var cell: Float) : View(c) {
     }
 
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
-        val g = LinearGradient(0f, 0f, Math.max(w, 1).toFloat(), 0f, Pal.rose, Pal.gold, Shader.TileMode.CLAMP)
+        val g = LinearGradient(0f, 0f, Math.max(w, 1).toFloat(), 0f, Pal.cyan, Pal.violet, Shader.TileMode.CLAMP)
         on.shader = g
         glow.shader = g
         glow.alpha = 60
@@ -114,7 +119,7 @@ class DialView(c: Context) : View(c) {
             val a = Math.PI * (1.0 - i / n.toDouble())
             val long = i % 4 == 0
             val r0 = rr * (if (long) 0.76f else 0.83f)
-            tick.color = if (i / n.toFloat() <= frac) Pal.rose else 0x33D9547C
+            tick.color = if (i / n.toFloat() <= frac) Pal.cyan else 0x335F789D
             tick.strokeWidth = context.dp(if (long) 3 else 2).toFloat()
             val ca = Math.cos(a).toFloat()
             val sa = Math.sin(a).toFloat()
@@ -175,7 +180,7 @@ class WaterView(c: Context) : View(c) {
         cv.save()
         cv.clipPath(path)
         val top = h - pad - level * (h - 2 * pad)
-        fillP.shader = LinearGradient(0f, top, 0f, h, Color.argb(235, 150, 205, 245), Color.argb(255, 70, 150, 225), Shader.TileMode.CLAMP)
+        fillP.shader = LinearGradient(0f, top, 0f, h, Color.argb(235, 101, 232, 213), Color.argb(255, 76, 143, 232), Shader.TileMode.CLAMP)
         wp.reset()
         wp.moveTo(0f, h); wp.lineTo(0f, top)
         var x = 0f
@@ -195,11 +200,11 @@ class SlideView(c: Context) : View(c) {
     var label = "slide to complete"
     private var k = 0f
     private var dragging = false
-    private val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66FFFFFF }
+    private val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x663C5276 }
     private val fillP = Paint(Paint.ANTI_ALIAS_FLAG)
     private val knob = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; setShadowLayer(8f, 0f, 3f, 0x44000000) }
     private val txt = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; typeface = Typeface.SERIF; color = Pal.muted }
-    private val arrow = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; color = Pal.rose }
+    private val arrow = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; color = Pal.cyan }
 
     init { setLayerType(LAYER_TYPE_SOFTWARE, null) }
 
@@ -221,7 +226,7 @@ class SlideView(c: Context) : View(c) {
         val w = width.toFloat()
         cv.drawRoundRect(0f, 0f, w, h, r, r, bg)
         val kx = r + k * travel()
-        fillP.shader = LinearGradient(0f, 0f, w, 0f, Pal.rose, Pal.gold, Shader.TileMode.CLAMP)
+        fillP.shader = LinearGradient(0f, 0f, w, 0f, Pal.cyan, Pal.violet, Shader.TileMode.CLAMP)
         cv.drawRoundRect(0f, 0f, kx + r, h, r, r, fillP)
         txt.textSize = h * 0.3f
         txt.alpha = ((1f - k) * 255).toInt()
@@ -293,10 +298,10 @@ class OrbView(c: Context) : View(c) {
         val cx = width / 2f
         val cy = height / 2f
         val r = Math.min(width, height) * 0.3f * s
-        gp.shader = RadialGradient(cx, cy, r * 1.9f, Color.argb(90, 255, 150, 190), Color.argb(0, 255, 150, 190), Shader.TileMode.CLAMP)
+        gp.shader = RadialGradient(cx, cy, r * 1.9f, Color.argb(105, 101, 232, 213), Color.argb(0, 101, 232, 213), Shader.TileMode.CLAMP)
         cv.drawCircle(cx, cy, r * 1.9f, gp)
         gp.shader = RadialGradient(cx - r * 0.3f, cy - r * 0.35f, r * 1.2f,
-            intArrayOf(Color.WHITE, Color.rgb(255, 196, 218), Color.rgb(236, 120, 160)),
+            intArrayOf(Color.rgb(219, 255, 250), Color.rgb(117, 211, 222), Color.rgb(133, 111, 219)),
             floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
         cv.drawCircle(cx, cy, r, gp)
         tp.textSize = r * 0.28f
@@ -325,9 +330,9 @@ class YearGrid(c: Context, private val done: (Int) -> Float) : View(c) {
             val x = (i % cols) * cs
             val yy = (i / cols) * cs
             p.color = when {
-                i < today -> Color.argb((90 + 165 * done(i)).toInt(), 217, 84, 124)
+                i < today -> Color.argb((90 + 165 * done(i)).toInt(), 169, 139, 255)
                 i == today -> Pal.gold
-                else -> Color.argb(40, 217, 84, 124)
+                else -> Color.argb(48, 101, 232, 213)
             }
             cv.drawRoundRect(x + g, yy + g, x + cs - g, yy + cs - g, cs * 0.28f, cs * 0.28f, p)
         }
