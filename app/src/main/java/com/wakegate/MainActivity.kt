@@ -382,24 +382,20 @@ Only propose actions clearly requested or directly implied by the user's message
         c.addView(greet)
         c.addView(clock, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER; topMargin = dp(14) })
         c.addView(date)
-        val card = card().apply {
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xD9151B3B.toInt(), 0xD91B2448.toInt())).apply {
-                cornerRadius = dp(30).toFloat(); setStroke(dp(1), 0x667F91D9)
-            }
+        c.addView(tv("✦  YOUR SPACE, YOUR PACE  ✦", 11f, 0xFFE9B8D5.toInt()).apply {
+            letterSpacing = .16f; gravity = Gravity.CENTER; setPadding(0, dp(20), 0, dp(10))
+        })
+        c.addView(tv("A little room to breathe.\nA fresh start, every day.", 21f, Color.WHITE, true).apply {
+            gravity = Gravity.CENTER; setLineSpacing(dp(5).toFloat(), 1f); setPadding(dp(10), dp(4), dp(10), dp(22))
+        })
+        val hint = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
+            setPadding(dp(18), dp(12), dp(18), dp(12))
+            background = GradientDrawable().apply { cornerRadius = dp(28).toFloat(); setColor(0x331D2A50); setStroke(dp(1), 0x557F91D9) }
         }
-        card.addView(tv("✦  YOUR SPACE AWAITS", 11f, 0xFFE9B8D5.toInt()).apply { letterSpacing = .12f; gravity = Gravity.CENTER })
-        card.addView(tv("A little space for everything you’re working toward.", 19f, Color.WHITE, true).apply {
-            gravity = Gravity.CENTER; setPadding(dp(8), dp(12), dp(8), dp(8))
-        })
-        card.addView(tv("Your planner, habits, calendar and AI coach are tucked away safely.", 13f, 0xFFD4D9F0.toInt()).apply {
-            gravity = Gravity.CENTER; setPadding(dp(8), 0, dp(8), dp(16))
-        })
-        card.addView(pillBtn("Unlock my planner  →").apply { setOnClickListener { pager.settle(0) } },
-            LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER })
-        c.addView(card, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
-        c.addView(tv("Swipe left to enter your private space", 12f, Pal.muted).apply {
-            gravity = Gravity.CENTER; setPadding(0, dp(18), 0, 0)
-        })
+        hint.addView(tv("‹", 25f, 0xFFE9B8D5.toInt(), true).apply { setPadding(0, 0, dp(10), 0) })
+        hint.addView(tv("Swipe right for your private space", 13f, 0xFFD4D9F0.toInt()))
+        c.addView(hint, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER; topMargin = dp(12) })
         frame.addView(c, FrameLayout.LayoutParams(-1, -1))
         contents.add(c)
         return frame

@@ -1,4 +1,5 @@
 package com.wakegate
+
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
@@ -8,42 +9,45 @@ import android.view.VelocityTracker
 import android.view.ViewConfiguration
 import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 class Pager(c: Context, private val count: Int) : FrameLayout(c) {
     var pos = 1f
     var onPos: ((Float) -> Unit)? = null
     var onSettle: ((Int) -> Unit)? = null
-    private val slop = ViewConfiguration.get(c).scaledTouchSlop
+    private val slop = (ViewConfiguration.get(c).scaledTouchSlop * 0.55f).coerceAtLeast(4f)
+    private val minFling = ViewConfiguration.get(c).scaledMinimumFlingVelocity * 0.65f
     private var downX = 0f
     private var downY = 0f
     private var lastX = 0f
-    private var drag = false
-    private var startIdx = 1
-    private var vt: VelocityTracker? = null
+    private var dragging = false
+    private var startIndex = 1
+    private var tracker: VelocityTracker? = null
     private var anim: ValueAnimator? = null
 
-    fun go(p: Float) { pos = p; place(); onPos?.invoke(p) }
-
-    private fun place() {
+    private fun moveTo(value: Float) {
+        pos = value.coerceIn(0f, count - 1f)
         for (i in 0 until childCount) getChildAt(i).translationX = (i - pos) * width
+        onPos?.invoke(pos)
     }
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         super.onLayout(changed, l, t, r, b)
-        place()
-        onPos?.invoke(pos)
+        moveTo(pos)
     }
 
     fun settle(target: Int) {
+        val end = target.coerceIn(0, count - 1).toFloat()
         anim?.cancel()
-        anim = ValueAnimator.ofFloat(pos, target.toFloat()).apply {
-            duration = 520
+        anim = ValueAnimator.ofFloat(pos, end).apply {
+            duration = 360
             interpolator = PathInterpolator(0.22f, 1f, 0.36f, 1f)
-            addUpdateListener { go(it.animatedValue as Float) }
+            addUpdateListener { moveTo(it.animatedValue as Float) }
             addListener(object : AnimatorListenerAdapter() {
                 private var cancelled = false
-                override fun onAnimationCancel(a: Animator) { cancelled = true }
-                override fun onAnimationEnd(a: Animator) { if (!cancelled) onSettle?.invoke(target) }
+                override fun onAnimationCancel(animation: Animator) { cancelled = true }
+                override fun onAnimationEnd(animation: Animator) { if (!cancelled) onSettle?.invoke(end.roundToInt()) }
             })
             start()
         }
@@ -52,48 +56,71 @@ class Pager(c: Context, private val count: Int) : FrameLayout(c) {
     override fun onInterceptTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                downX = e.x; downY = e.y; lastX = e.x; drag = false
+                downX = e.x; downY = e.y; lastX = e.x
+                dragging = false
                 anim?.cancel()
-                vt?.recycle(); vt = VelocityTracker.obtain(); vt?.addMovement(e)
-                startIdx = Math.round(pos)
+                tracker?.recycle(); tracker = VelocityTracker.obtain().also { it.addMovement(e) }
+                startIndex = pos.roundToInt()
+                return false
             }
             MotionEvent.ACTION_MOVE -> {
-                vt?.addMovement(e)
+                tracker?.addMovement(e)
                 val dx = e.x - downX
                 val dy = e.y - downY
-                if (!drag && Math.abs(dx) > slop && Math.abs(dx) > Math.abs(dy) * 1.3f) {
-                    drag = true; lastX = e.x
+                if (!dragging && abs(dx) > slop && abs(dx) > abs(dy) * 1.12f) {
+                    dragging = true
                     parent?.requestDisallowInterceptTouchEvent(true)
+                    lastX = e.x
+                    return true
                 }
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                if (!drag && Math.abs(pos - Math.round(pos)) > 0.001f) settle(Math.round(pos).coerceIn(0, count - 1))
+                if (!dragging) settle(pos.roundToInt())
+                tracker?.recycle(); tracker = null
             }
         }
-        return drag
+        return dragging
     }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
-        vt?.addMovement(e)
         when (e.actionMasked) {
-            MotionEvent.ACTION_MOVE -> if (drag) {
-                val dx = e.x - lastX
-                lastX = e.x
-                var np = pos - dx / width
-                if (np < 0f || np > count - 1f) np = pos - dx / width * 0.35f
-                go(np.coerceIn(-0.3f, count - 0.7f))
+            MotionEvent.ACTION_DOWN -> {
+                downX = e.x; downY = e.y; lastX = e.x
+                dragging = false
+                tracker?.recycle(); tracker = VelocityTracker.obtain().also { it.addMovement(e) }
+                startIndex = pos.roundToInt()
+                return true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                tracker?.addMovement(e)
+                val dx = e.x - downX
+                if (!dragging && abs(dx) > slop && abs(dx) > abs(e.y - downY) * 1.12f) dragging = true
+                if (dragging) {
+                    val delta = e.x - lastX
+                    lastX = e.x
+                    moveTo(pos - delta / width.coerceAtLeast(1))
+                }
+                return true
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                if (drag) {
-                    vt?.computeCurrentVelocity(1000)
-                    val v = -(vt?.xVelocity ?: 0f) / width
-                    val d = pos - startIdx
-                    var t = startIdx
-                    if (v > 1.1f || d > 0.28f) t = startIdx + 1 else if (v < -1.1f || d < -0.28f) t = startIdx - 1
-                    drag = false
-                    settle(t.coerceIn(0, count - 1))
-                } else settle(Math.round(pos).coerceIn(0, count - 1))
-                vt?.recycle(); vt = null
+                tracker?.addMovement(e)
+                if (dragging) {
+                    tracker?.computeCurrentVelocity(1000)
+                    val velocity = -(tracker?.xVelocity ?: 0f)
+                    val distance = pos - startIndex
+                    val target = when {
+                        velocity > minFling -> startIndex + 1
+                        velocity < -minFling -> startIndex - 1
+                        distance > 0.22f -> startIndex + 1
+                        distance < -0.22f -> startIndex - 1
+                        else -> pos.roundToInt()
+                    }
+                    settle(target)
+                } else settle(pos.roundToInt())
+                tracker?.recycle(); tracker = null
+                dragging = false
+                parent?.requestDisallowInterceptTouchEvent(false)
+                return true
             }
         }
         return true
