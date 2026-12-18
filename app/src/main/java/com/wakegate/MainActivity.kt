@@ -1,6 +1,8 @@
+package com.wakegate
+
 import java.util.Date
 import java.util.Locale
-import java.util.Calendarpackage com.wakegate
+import java.util.Calendar
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ObjectAnimator
