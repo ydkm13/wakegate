@@ -375,18 +375,21 @@ Only propose actions clearly requested or directly implied by the user's message
             contentDescription = "Planner sections. Swipe horizontally or choose a section."
         }
         val rail = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        listOf("Today", "Wellness", "Growth", "Apps", "AI").forEach { label ->
-            val item = tv(label, 13f, Pal.muted, true).apply {
+        val categories = listOf("Today" to "◷", "Wellness" to "✧", "Growth" to "↗", "Apps" to "▦", "AI" to "✦")
+        categories.forEach { (label, mark) ->
+            val selectedInitially = label == "Today"
+            val item = tv("$mark  $label", 13f, if (selectedInitially) Color.WHITE else Pal.muted, true).apply {
                 gravity = Gravity.CENTER
                 isClickable = true
                 isFocusable = true
                 minimumHeight = dp(42)
                 setPadding(dp(15), dp(9), dp(15), dp(9))
                 contentDescription = "Go to $label section"
+                tag = label
                 background = GradientDrawable().apply {
                     cornerRadius = dp(22).toFloat()
-                    setColor(0xFF1B2947.toInt())
-                    setStroke(dp(1), 0xFF465779.toInt())
+                    setColor(if (selectedInitially) 0xFF31516B.toInt() else 0xFF1B2947.toInt())
+                    setStroke(dp(1), if (selectedInitially) 0xFF65E8D5.toInt() else 0xFF465779.toInt())
                 }
                 setOnClickListener {
                     animate().cancel()
@@ -400,11 +403,11 @@ Only propose actions clearly requested or directly implied by the user's message
                         target.getLocationOnScreen(targetPos)
                         chatScroll.getLocationOnScreen(scrollPos)
                         chatScroll.smoothScrollTo(0, (chatScroll.scrollY + targetPos[1] - scrollPos[1] - dp(18)).coerceAtLeast(0))
-                        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                        scroller.post { scroller.smoothScrollTo((item.left - dp(24)).coerceAtLeast(0), 0) }
                     }
                     for (i in 0 until rail.childCount) {
                         val chip = rail.getChildAt(i) as TextView
-                        val chosen = chip.text.toString() == label
+                        val chosen = chip.tag == label
                         chip.setTextColor(if (chosen) Color.WHITE else Pal.muted)
                         chip.background = GradientDrawable().apply {
                             cornerRadius = dp(22).toFloat()
@@ -422,9 +425,9 @@ Only propose actions clearly requested or directly implied by the user's message
 
     private fun sectionLabel(title: String, subtitle: String): View = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(4), dp(24), dp(4), dp(2))
-        addView(tv(title, 11f, Pal.rose).apply { letterSpacing = .16f })
-        addView(tv(subtitle, 13f, Pal.muted).apply { setPadding(0, dp(3), 0, 0) })
+        setPadding(dp(4), dp(26), dp(4), dp(4))
+        addView(tv(title, 10f, Pal.cyan).apply { letterSpacing = .2f })
+        addView(tv(subtitle, 14f, Pal.ink, true).apply { setPadding(0, dp(4), 0, 0) })
     }
 
     private fun homePage(): View {
@@ -446,18 +449,18 @@ Only propose actions clearly requested or directly implied by the user's message
         c.addView(tv("A little room to breathe.\nA fresh start, every day.", 21f, Color.WHITE, true).apply {
             gravity = Gravity.CENTER; setLineSpacing(dp(5).toFloat(), 1f); setPadding(dp(10), dp(4), dp(10), dp(22))
         })
-        val hint = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
-            setPadding(dp(18), dp(12), dp(18), dp(12))
-            background = GradientDrawable().apply { cornerRadius = dp(28).toFloat(); setColor(0x331D2A50); setStroke(dp(1), 0x557F91D9) }
+        val openPlanner = pillBtn("Open planner  →").apply {
+            textSize = 14f
+            setPadding(dp(24), dp(13), dp(24), dp(13))
+            isClickable = true
+            isFocusable = true
+            contentDescription = "Open your private planner. Enter your PIN to continue."
+            setOnClickListener {
+                performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                pager.settle(0)
+            }
         }
-        hint.addView(tv("‹", 25f, 0xFF7CE9DA.toInt(), true).apply { setPadding(0, 0, dp(10), 0) })
-        hint.addView(tv("Swipe right for your private space", 13f, 0xFFC5D0EC.toInt()))
-        hint.isClickable = true
-        hint.isFocusable = true
-        hint.contentDescription = "Open your private planner. Enter your PIN to continue."
-        hint.setOnClickListener { pager.settle(0); hint.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }
-        c.addView(hint, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER; topMargin = dp(12) })
+        c.addView(openPlanner, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER; topMargin = dp(10) })
         frame.addView(c, FrameLayout.LayoutParams(-1, -1))
         contents.add(c)
         return frame
