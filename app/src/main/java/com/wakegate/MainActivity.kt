@@ -62,6 +62,7 @@ class MainActivity : Activity() {
     private lateinit var waterSub: TextView
     private lateinit var yearSub: TextView
     private lateinit var homeGrid: LinearLayout
+    private lateinit var appDockContainer: LinearLayout
     private lateinit var dock: LinearLayout
     private lateinit var libGrid: LinearLayout
     private lateinit var dots: LinearLayout
@@ -183,8 +184,8 @@ Only propose actions clearly requested or directly implied by the user's message
         super.onCreate(b)
         window.statusBarColor = Color.TRANSPARENT
         window.navigationBarColor = Color.TRANSPARENT
-        window.setBackgroundDrawable(ColorDrawable(0xFFFFEEF1.toInt()))
-        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        window.setBackgroundDrawable(ColorDrawable(0xFF080D20.toInt()))
+        window.decorView.systemUiVisibility = 0
         loadApps()
         if (!Gate.p(this).contains("dock")) putL("dock", defaults())
 
@@ -208,11 +209,11 @@ Only propose actions clearly requested or directly implied by the user's message
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
             setPadding(dp(12), dp(6), dp(12), dp(6)); background = glass(34, 0x59FFFFFF)
         }
+        appDockContainer.addView(dock, LinearLayout.LayoutParams(-1, -2))
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), 0, dp(16), dp(18))
-            addView(dots, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
-            addView(dock, LinearLayout.LayoutParams(-1, -2))
+            addView(dots, LinearLayout.LayoutParams(-1, -2))
         }
         pager.onPos = { onPos(it) }
         pager.onSettle = { onSettle(it) }
@@ -264,9 +265,6 @@ Only propose actions clearly requested or directly implied by the user's message
             pages[i].scaleY = pages[i].scaleX
         }
         aurora.shift = p * resources.displayMetrics.widthPixels
-        val da = 1f - Math.min(1f, Math.abs(p - 1f) * 1.6f)
-        dock.alpha = da
-        dock.visibility = if (da <= 0.02f) View.INVISIBLE else View.VISIBLE
         val near = Math.round(p).coerceIn(0, 2)
         for (i in 0 until 3) dots.getChildAt(i).alpha = if (i == near) 1f else 0.3f
     }
@@ -286,15 +284,13 @@ Only propose actions clearly requested or directly implied by the user's message
     }
 
     // ---------- home page ----------
-    private fun homePage(): View {
-        val s = ScrollView(this).apply { isVerticalScrollBarEnabled = false }
-        val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(52), dp(22), dp(170)) }
-        greet = tv("", 12f, Pal.rose).apply { letterSpacing = 0.16f }
-        clock = DotText(this, dp(8).toFloat())
-        date = tv("", 16f, Pal.muted, true).apply { setPadding(0, dp(8), 0, dp(4)) }
-        c.addView(greet); c.addView(clock, lp(-2, -2, 6)); c.addView(date)
-
+    private fun plannerDashboard(): View {
+        val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(28), dp(22), dp(190)) }
+        c.addView(tv("YOUR PRIVATE SPACE", 11f, Pal.rose).apply { letterSpacing = .18f })
+        c.addView(tv("Your planner", 34f, Pal.ink, true).apply { setPadding(0, dp(4), 0, dp(2)) })
+        c.addView(tv("Everything in one calm, organized place.", 14f, Pal.muted).apply { setPadding(0, 0, 0, dp(8)) })
         val g = card()
+        c.addView(sectionLabel("DAILY RHYTHM", "Your everyday essentials"))
         g.addView(header("\uD83C\uDF19  Social time", "\u2726 AI coach"))
         warn = tv("Blocking is off. Tap to turn it on.", 13f, Pal.rose).apply {
             setPadding(0, dp(10), 0, 0)
@@ -320,6 +316,7 @@ Only propose actions clearly requested or directly implied by the user's message
         c.addView(moodCard)
         buildMood()
 
+        c.addView(sectionLabel("WELLNESS", "Small habits that support your day"))
         val w = card()
         w.addView(header("\uD83D\uDCA7  Water", "\u2726 AI coach"))
         val wr = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -347,6 +344,7 @@ Only propose actions clearly requested or directly implied by the user's message
         b.addView(OrbView(this), lp(-1, dp(210), 6))
         c.addView(b)
 
+        c.addView(sectionLabel("GROWTH & PROGRESS", "Your goals and little wins"))
         val y = card()
         y.addView(header("\uD83C\uDF38  2027"))
         yearSub = tv("", 14f, Pal.muted, true)
@@ -354,13 +352,57 @@ Only propose actions clearly requested or directly implied by the user's message
         y.addView(YearGrid(this) { idx -> dayDone(idx) }, lp(-1, -2, 10))
         c.addView(y)
         updateYear()
-
-        c.addView(tv("Apps", 22f, Pal.ink, true).apply { setPadding(dp(4), dp(24), 0, 0) })
+        c.addView(sectionLabel("APP SHORTCUTS", "Your pinned apps, behind your PIN"))
         homeGrid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         c.addView(homeGrid)
-        s.addView(c)
+        c.addView(sectionLabel("DOCK", "Your quick-launch favorites"))
+        appDockContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        c.addView(appDockContainer)
+
+        return c
+    }
+
+    private fun sectionLabel(title: String, subtitle: String): View = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(4), dp(24), dp(4), dp(2))
+        addView(tv(title, 11f, Pal.rose).apply { letterSpacing = .16f })
+        addView(tv(subtitle, 13f, Pal.muted).apply { setPadding(0, dp(3), 0, 0) })
+    }
+
+    private fun homePage(): View {
+        val frame = FrameLayout(this)
+        val c = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(28), dp(40), dp(28), dp(130))
+        }
+        greet = tv("", 11f, 0xFFE6C7F2.toInt()).apply { letterSpacing = .18f; gravity = Gravity.CENTER }
+        clock = DotText(this, dp(8).toFloat())
+        date = tv("", 16f, 0xFFBAC8E8.toInt(), true).apply { gravity = Gravity.CENTER; setPadding(0, dp(12), 0, dp(28)) }
+        c.addView(greet)
+        c.addView(clock, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER; topMargin = dp(14) })
+        c.addView(date)
+        val card = card().apply {
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xD9151B3B.toInt(), 0xD91B2448.toInt())).apply {
+                cornerRadius = dp(30).toFloat(); setStroke(dp(1), 0x667F91D9)
+            }
+        }
+        card.addView(tv("✦  YOUR SPACE AWAITS", 11f, 0xFFE9B8D5.toInt()).apply { letterSpacing = .12f; gravity = Gravity.CENTER })
+        card.addView(tv("A little space for everything you’re working toward.", 19f, Color.WHITE, true).apply {
+            gravity = Gravity.CENTER; setPadding(dp(8), dp(12), dp(8), dp(8))
+        })
+        card.addView(tv("Your planner, habits, calendar and AI coach are tucked away safely.", 13f, 0xFFD4D9F0.toInt()).apply {
+            gravity = Gravity.CENTER; setPadding(dp(8), 0, dp(8), dp(16))
+        })
+        card.addView(pillBtn("Unlock my planner  →").apply { setOnClickListener { pager.settle(0) } },
+            LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER })
+        c.addView(card, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+        c.addView(tv("Swipe left to enter your private space", 12f, Pal.muted).apply {
+            gravity = Gravity.CENTER; setPadding(0, dp(18), 0, 0)
+        })
+        frame.addView(c, FrameLayout.LayoutParams(-1, -1))
         contents.add(c)
-        return s
+        return frame
     }
 
     private fun taskList(): List<Pair<String, String>> {
@@ -610,8 +652,10 @@ Only propose actions clearly requested or directly implied by the user's message
         val frame = FrameLayout(this)
         chatScroll = ScrollView(this).apply { isVerticalScrollBarEnabled = false; clipToPadding = false }
         val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(48), dp(22), dp(190)) }
-        c.addView(tv("Your planner studio", 34f, Pal.ink, true))
-        c.addView(tv("One conversation. Your whole day in sync.", 14f, Pal.muted).apply { setPadding(0, dp(4), 0, dp(16)) })
+        c.addView(tv("Your private space", 34f, Pal.ink, true))
+        c.addView(tv("Your planner, organized around you.", 14f, Pal.muted).apply { setPadding(0, dp(4), 0, dp(16)) })
+        c.addView(plannerDashboard(), LinearLayout.LayoutParams(-1, -2))
+        c.addView(tv("YOUR AI STUDIO", 11f, Pal.rose).apply { letterSpacing = .16f; setPadding(dp(2), dp(28), 0, dp(4)) })
         val hero = card().apply {
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
                 intArrayOf(0xF9F4DDE8.toInt(), 0xE6FCEBD9.toInt(), 0xD9F5DDE8.toInt())).apply {
@@ -727,19 +771,23 @@ Only propose actions clearly requested or directly implied by the user's message
     private fun pinHash(s: String) = MessageDigest.getInstance("SHA-256").digest(("wg$s").toByteArray()).joinToString("") { "%02x".format(it) }
 
     private fun buildLock(): View {
-        lockLayer = FrameLayout(this).apply { background = ColorDrawable(0xF2FFEEF1.toInt()); isClickable = true }
+        lockLayer = FrameLayout(this).apply { background = ColorDrawable(0xFF080D20.toInt()); isClickable = true }
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(30), dp(80), dp(30), dp(40))
+            setPadding(dp(24), dp(30), dp(24), dp(30))
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xFF141D3B.toInt(), 0xFF10172F.toInt())).apply {
+                cornerRadius = dp(32).toFloat(); setStroke(dp(1), 0x667F91D9)
+            }
+            elevation = dp(12).toFloat()
         }
-        col.addView(tv("\uD83D\uDD12", 34f))
-        pinTitle = tv("", 26f, Pal.ink, true)
-        pinSub = tv("", 14f, Pal.muted, true)
+        col.addView(tv("✦  ✧  ✦", 18f, 0xFFE8B9DF.toInt()))
+        pinTitle = tv("", 26f, Color.WHITE, true)
+        pinSub = tv("", 14f, 0xFFD2D9F1.toInt(), true)
         col.addView(pinTitle, lp(-2, -2, 10)); col.addView(pinSub, lp(-2, -2, 4))
         pinDots = LinearLayout(this).apply { gravity = Gravity.CENTER }
         repeat(4) {
             pinDots.addView(View(this).apply {
-                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Pal.rose) }
+                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xFFE8B9DF.toInt()) }
                 layoutParams = LinearLayout.LayoutParams(dp(14), dp(14)).apply { setMargins(dp(9), 0, dp(9), 0) }
             })
         }
@@ -748,10 +796,10 @@ Only propose actions clearly requested or directly implied by the user's message
         keys.chunked(3).forEach { rw ->
             val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             rw.forEach { k ->
-                val kv = tv(k, 26f, Pal.ink, true).apply {
+                val kv = tv(k, 26f, Color.WHITE, true).apply {
                     gravity = Gravity.CENTER
                     if (k.isNotEmpty()) {
-                        background = glass(40, 0x59FFFFFF)
+                        background = GradientDrawable().apply { cornerRadius = dp(40).toFloat(); setColor(0xFF263153.toInt()); setStroke(dp(1), 0x668FA1E8) }
                         setOnClickListener { v ->
                             v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                             v.animate().scaleX(0.88f).scaleY(0.88f).setDuration(70).withEndAction {
@@ -765,7 +813,7 @@ Only propose actions clearly requested or directly implied by the user's message
             }
             col.addView(r)
         }
-        col.addView(tv("Forgot code?", 12f, Pal.muted).apply {
+        col.addView(tv("Forgot code?", 12f, 0xFFB9C5E5.toInt()).apply {
             setPadding(0, dp(18), 0, 0)
             setOnClickListener {
                 AlertDialog.Builder(this@MainActivity)
@@ -773,7 +821,7 @@ Only propose actions clearly requested or directly implied by the user's message
                     .setPositiveButton("OK", null).show()
             }
         })
-        lockLayer.addView(col, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_HORIZONTAL))
+        lockLayer.addView(col, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
         updatePinUi()
         return lockLayer
     }
