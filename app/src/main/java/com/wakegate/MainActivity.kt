@@ -30,10 +30,6 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.text.SimpleDateFormat
 
-            cv.save(); cv.translate(x, y); cv.drawCircle(0f, 0f, r, p); cv.restore()
-        }
-    }
-}
 
 class MainActivity : Activity() {
     private lateinit var aurora: Aurora
